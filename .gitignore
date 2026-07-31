@@ -8,6 +8,7 @@ logs/
 *.sqlite3
 auth_info_baileys/
 node_modules/
+ai-service/venv/
 __pycache__/
 *.pyc
 .DS_Store

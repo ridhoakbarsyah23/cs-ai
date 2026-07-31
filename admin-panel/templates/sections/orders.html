@@ -1,0 +1,79 @@
+      <!-- ORDERS -->
+      <div class="section" id="section-orders">
+        <div class="orders-toolbar">
+          <div class="filter-tabs orders-status-tabs">
+            <button class="filter-tab active" onclick="loadOrders('',this)">Semua</button>
+            <button class="filter-tab" onclick="loadOrders('new',this)">&#x1F195; Baru</button>
+            <button class="filter-tab" onclick="loadOrders('process',this)">&#x2699;&#xFE0F; Proses</button>
+            <button class="filter-tab" onclick="loadOrders('done',this)">&#x2705; Selesai</button>
+            <button class="filter-tab" onclick="loadOrders('cancelled',this)">Batal</button>
+          </div>
+
+          <div class="orders-control-panel">
+            <div class="orders-search-field">
+              <label for="order-search">Cari Pesanan</label>
+              <input class="input" id="order-search" placeholder="Order ID, nama, WA, resi, produk">
+            </div>
+
+            <div class="orders-filter-grid">
+              <div class="orders-filter-field">
+                <label for="order-payment-filter">Pembayaran</label>
+                <select class="input" id="order-payment-filter">
+                  <option value="">Semua</option>
+                  <option value="unpaid">Belum bayar</option>
+                  <option value="waiting_verification">Menunggu verifikasi</option>
+                  <option value="paid">Sudah bayar</option>
+                  <option value="rejected">Ditolak</option>
+                </select>
+              </div>
+              <div class="orders-filter-field">
+                <label for="order-payment-method-filter">Metode Pembayaran</label>
+                <select class="input" id="order-payment-method-filter">
+                  <option value="">Semua</option>
+                  <option value="cod">COD</option>
+                  <option value="transfer">Transfer</option>
+                  <option value="unknown">Belum jelas</option>
+                </select>
+              </div>
+              <div class="orders-filter-field">
+                <label for="order-fulfillment-filter">Pengiriman</label>
+                <select class="input" id="order-fulfillment-filter">
+                  <option value="">Semua</option>
+                  <option value="pending">Pending</option>
+                  <option value="packed">Dikemas</option>
+                  <option value="shipped">Dikirim</option>
+                  <option value="delivered">Diterima</option>
+                  <option value="cancelled">Batal</option>
+                  <option value="complaint">Komplain</option>
+                </select>
+              </div>
+              <div class="orders-filter-field">
+                <label for="order-export-status">Status Export</label>
+                <select class="input" id="order-export-status">
+                  <option value="">Semua</option>
+                  <option value="new">Baru</option>
+                  <option value="process">Proses</option>
+                  <option value="done">Selesai</option>
+                  <option value="cancelled">Batal</option>
+                </select>
+              </div>
+              <div class="orders-filter-field">
+                <label for="order-export-start">Dari</label>
+                <input class="input" id="order-export-start" type="date">
+              </div>
+              <div class="orders-filter-field">
+                <label for="order-export-end">Sampai</label>
+                <input class="input" id="order-export-end" type="date">
+              </div>
+              <div class="orders-filter-actions">
+                <button class="btn btn-ghost" type="button" onclick="resetOrderFilters()">Reset</button>
+                <button class="btn btn-export" type="button" onclick="exportOrders('xlsx')">Export Excel</button>
+                <button class="btn btn-ghost" type="button" onclick="exportOrders('csv')">CSV</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="orders-list"></div>
+        <div class="orders-pagination" id="orders-pagination"></div>
+        <div class="empty" id="orders-empty" style="display:none"><div class="empty-icon">&#x1F6D2;</div><div class="empty-text">Belum ada pesanan</div></div>
+      </div>
