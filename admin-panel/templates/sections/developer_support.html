@@ -1,0 +1,215 @@
+      <div class="section" id="section-developer-support">
+        <div class="developer-support-shell">
+          <div class="developer-support-tabs" role="tablist" aria-label="Pusat bantuan">
+            <button class="developer-support-tab active" type="button" data-support-tab="feature" onclick="setDeveloperSupportTab('feature')" role="tab" aria-selected="true">Request Fitur</button>
+            <button class="developer-support-tab" type="button" data-support-tab="report" onclick="setDeveloperSupportTab('report')" role="tab" aria-selected="false">Lapor Pengembang</button>
+            <button class="developer-support-tab" type="button" data-support-tab="community" onclick="setDeveloperSupportTab('community')" role="tab" aria-selected="false">Komunitas</button>
+          </div>
+
+          <div class="developer-support-grid" id="developer-ticket-workspace">
+            <form class="developer-ticket-form card" onsubmit="submitDeveloperTicket(event)">
+              <div class="card-header">
+                <div>
+                  <div class="card-title" id="dev-ticket-form-title">Request Fitur</div>
+                  <div class="card-sub" id="dev-ticket-form-sub">Kirim usulan fitur agar tim pengembang bisa menilai kebutuhan, prioritas, dan progresnya.</div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label class="label" for="dev-ticket-title" id="dev-ticket-title-label">Judul Fitur</label>
+                <input class="input" id="dev-ticket-title" maxlength="160" placeholder="Contoh: Tambahkan export laporan follow up" required>
+              </div>
+
+              <div class="developer-form-row-2">
+                <div class="form-row" id="dev-ticket-category-row">
+                  <label class="label" for="dev-ticket-category">Kategori Laporan</label>
+                  <select class="input" id="dev-ticket-category">
+                    <option value="Feature Request">Usulan fitur</option>
+                    <option value="Bug">Kendala sistem</option>
+                    <option value="AI Response">Jawaban AI</option>
+                    <option value="Order">Pesanan</option>
+                    <option value="Payment">Pembayaran</option>
+                    <option value="Shipping">Ongkir/Pengiriman</option>
+                    <option value="UI">Tampilan aplikasi</option>
+                    <option value="Other">Lainnya</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label class="label" for="dev-ticket-priority">Prioritas</label>
+                  <select class="input" id="dev-ticket-priority">
+                    <option value="Normal">Normal</option>
+                    <option value="High">Penting</option>
+                    <option value="Urgent">Mendesak</option>
+                    <option value="Low">Rendah</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label class="label" for="dev-ticket-description" id="dev-ticket-description-label">Detail Request</label>
+                <textarea class="textarea" id="dev-ticket-description" rows="6" placeholder="Ceritakan fitur yang dibutuhkan, masalah yang ingin diselesaikan, dan alur yang diharapkan." required></textarea>
+              </div>
+
+              <div class="developer-feature-fields" id="dev-feature-fields">
+                <div class="form-row">
+                  <label class="label" for="dev-ticket-impact">Dampak / Alasan Dibutuhkan</label>
+                  <textarea class="textarea" id="dev-ticket-impact" rows="3" placeholder="Contoh: mempercepat follow up CS dan mengurangi input manual laporan"></textarea>
+                </div>
+                <div class="form-row">
+                  <label class="label" for="dev-ticket-expected-flow">Alur Fitur yang Diharapkan</label>
+                  <textarea class="textarea" id="dev-ticket-expected-flow" rows="3" placeholder="Contoh: admin pilih tanggal, klik export, lalu file Excel terunduh"></textarea>
+                </div>
+              </div>
+
+              <div class="developer-report-fields" id="dev-report-fields" hidden>
+                <div class="form-row">
+                  <label class="label" for="dev-ticket-severity">Severity</label>
+                  <select class="input" id="dev-ticket-severity">
+                    <option value="Medium">Sedang</option>
+                    <option value="High">Tinggi</option>
+                    <option value="Critical">Kritis</option>
+                    <option value="Low">Rendah</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label class="label" for="dev-ticket-steps">Langkah Kejadian</label>
+                  <textarea class="textarea" id="dev-ticket-steps" rows="3" placeholder="Contoh: buka halaman Leads, klik filter status, lalu data hilang"></textarea>
+                </div>
+                <div class="developer-form-row-2">
+                  <div class="form-row">
+                    <label class="label" for="dev-ticket-actual-result">Hasil yang Muncul</label>
+                    <textarea class="textarea" id="dev-ticket-actual-result" rows="3" placeholder="Contoh: list kosong dan muncul error"></textarea>
+                  </div>
+                  <div class="form-row">
+                    <label class="label" for="dev-ticket-expected-result">Hasil Seharusnya</label>
+                    <textarea class="textarea" id="dev-ticket-expected-result" rows="3" placeholder="Contoh: data tetap tampil sesuai filter"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div class="developer-form-row-2">
+                <div class="form-row">
+                  <label class="label" for="dev-ticket-reporter">Nama Pelapor</label>
+                  <input class="input" id="dev-ticket-reporter" maxlength="120" placeholder="Nama admin atau CS">
+                </div>
+                <div class="form-row">
+                  <label class="label" for="dev-ticket-context" id="dev-ticket-context-label">Info Terkait</label>
+                  <input class="input" id="dev-ticket-context" maxlength="500" placeholder="Contoh: halaman Leads, role CS, atau laporan yang dibutuhkan">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label class="label" for="dev-ticket-attachment">Screenshot atau Lampiran</label>
+                <input class="input" id="dev-ticket-attachment" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,application/pdf">
+              </div>
+
+              <button class="btn btn-primary" id="dev-ticket-submit" type="submit">Kirim Request</button>
+            </form>
+
+            <div class="developer-ticket-panel card">
+              <div class="card-header developer-ticket-head">
+                <div>
+                  <div class="card-title" id="developer-ticket-panel-title">Request Fitur Masuk</div>
+                  <div class="card-sub" id="developer-ticket-count">Memuat request fitur...</div>
+                </div>
+                <button class="btn btn-ghost btn-sm" type="button" onclick="loadDeveloperTickets()">Refresh</button>
+              </div>
+
+              <div class="developer-ticket-filters">
+                <select class="input" id="dev-filter-status" onchange="loadDeveloperTickets()">
+                  <option value="">Semua status</option>
+                  <option value="Open">Belum Dicek</option>
+                  <option value="In Progress">Sedang Dicek</option>
+                  <option value="Need Info">Butuh Info Tambahan</option>
+                  <option value="Resolved">Selesai</option>
+                  <option value="Closed">Ditutup</option>
+                  <option value="Submitted">Diajukan</option>
+                  <option value="Under Review">Dipertimbangkan</option>
+                  <option value="Roadmap">Roadmap</option>
+                  <option value="Planned">Direncanakan</option>
+                  <option value="Building">Dikerjakan</option>
+                  <option value="Rejected">Ditolak</option>
+                </select>
+                <select class="input" id="dev-filter-category" onchange="loadDeveloperTickets()" hidden>
+                  <option value="">Semua kategori</option>
+                  <option value="Feature Request">Request Fitur</option>
+                  <option value="Bug">Kendala sistem</option>
+                  <option value="AI Response">Jawaban AI</option>
+                  <option value="Order">Pesanan</option>
+                  <option value="Payment">Pembayaran</option>
+                  <option value="Shipping">Ongkir/Pengiriman</option>
+                  <option value="UI">Tampilan aplikasi</option>
+                  <option value="Other">Lainnya</option>
+                </select>
+                <select class="input" id="dev-filter-priority" onchange="loadDeveloperTickets()">
+                  <option value="">Semua prioritas</option>
+                  <option value="Urgent">Mendesak</option>
+                  <option value="High">Penting</option>
+                  <option value="Normal">Normal</option>
+                  <option value="Low">Rendah</option>
+                </select>
+                <input class="input" id="dev-filter-q" placeholder="Cari judul, pelapor, atau info terkait" oninput="debounceDeveloperTicketSearch()">
+              </div>
+
+              <div class="developer-ticket-summary" id="developer-ticket-summary"></div>
+              <div class="developer-ticket-list" id="developer-ticket-list"></div>
+            </div>
+          </div>
+
+          <div class="developer-community-workspace" id="developer-community-workspace" hidden>
+            <div class="developer-community-grid">
+              <div class="developer-community-card card">
+                <div class="developer-community-icon">WA</div>
+                <div>
+                  <div class="card-title">Grup Komunitas</div>
+                  <div class="card-sub">Tempat diskusi admin, CS, update operasional, dan koordinasi cepat.</div>
+                </div>
+                <button class="btn btn-primary" type="button" onclick="openDeveloperCommunityLink('group')">Buka Grup</button>
+              </div>
+              <div class="developer-community-card card">
+                <div class="developer-community-icon">?</div>
+                <div>
+                  <div class="card-title">Panduan & Tutorial</div>
+                  <div class="card-sub">Kumpulan panduan penggunaan dashboard, AI, order, pembayaran, dan pengiriman.</div>
+                </div>
+                <button class="btn btn-ghost" type="button" onclick="openDeveloperCommunityLink('guide')">Lihat Panduan</button>
+              </div>
+              <div class="developer-community-card card">
+                <div class="developer-community-icon">Dev</div>
+                <div>
+                  <div class="card-title">Kontak Pengembang</div>
+                  <div class="card-sub">Jalur cepat untuk koordinasi teknis yang tidak perlu dibuat sebagai ticket.</div>
+                </div>
+                <button class="btn btn-ghost" type="button" onclick="openDeveloperCommunityLink('developer')">Hubungi</button>
+              </div>
+            </div>
+
+            <form class="developer-community-settings card" onsubmit="saveDeveloperCommunityLinks(event)">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Atur Link Komunitas</div>
+                  <div class="card-sub">Isi link sekali, lalu tombol komunitas akan langsung memakai link tersebut.</div>
+                </div>
+              </div>
+              <div class="developer-community-settings-grid">
+                <div class="form-row">
+                  <label class="label" for="developer-community-group">Link Grup</label>
+                  <input class="input" id="developer-community-group" placeholder="https://chat.whatsapp.com/...">
+                </div>
+                <div class="form-row">
+                  <label class="label" for="developer-community-guide">Link Panduan</label>
+                  <input class="input" id="developer-community-guide" placeholder="https://.../panduan">
+                </div>
+                <div class="form-row">
+                  <label class="label" for="developer-community-developer">Kontak Pengembang</label>
+                  <input class="input" id="developer-community-developer" placeholder="https://wa.me/...">
+                </div>
+              </div>
+              <div class="developer-community-actions">
+                <button class="btn btn-primary" type="submit">Simpan Link</button>
+                <button class="btn btn-ghost" type="button" onclick="resetDeveloperCommunityLinks()">Reset</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>

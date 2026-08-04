@@ -1,0 +1,128 @@
+import unittest
+
+import ai_service_v2
+
+
+class ResponseQualityRegressionTest(unittest.TestCase):
+    def setUp(self):
+        self.client = ai_service_v2.app.test_client()
+
+    def ask(self, content, history=None, profile=None):
+        response = self.client.post(
+            "/ai-chat",
+            json={
+                "content": content,
+                "history": history or [],
+                "profile": profile or {},
+                "userNumber": "6281390277240",
+                "knowledgeContext": "",
+                "companyInfo": {},
+                "photoCatalog": [],
+            },
+            headers={"X-Internal-Key": ai_service_v2.INTERNAL_API_KEY},
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.get_json()
+
+    def reply_text(self, payload):
+        return payload["choices"][0]["message"]["content"]
+
+    def test_shipping_quote_is_simple_and_clean(self):
+        payload = self.ask(
+            "kalau ke kecamatan cilacap selatan kabupaten cilacap provinsi jawa tengah berapa ongkir nya?",
+            history=[
+                {
+                    "role": "assistant",
+                    "content": "Boleh Kak, saya bantu cek ongkirnya ya. Boleh kirim kecamatan, kabupaten/kota, dan provinsi tujuan dulu?",
+                }
+            ],
+            profile={"active_flow": "shipping", "pending_slot": "shipping_location"},
+        )
+        content = self.reply_text(payload)
+
+        self.assertEqual(payload["_meta"]["agent"], "shipping_quote_agent")
+        self.assertIn("Ongkir ke Cilacap Selatan, Cilacap, Jawa Tengah sekitar", content)
+        self.assertNotIn("Jawa Tengah ?", content)
+        self.assertNotIn("Berapa Nya", content)
+        self.assertNotIn("gudang", content.lower())
+        self.assertNotIn("perkiraan total", content.lower())
+
+    def test_composition_answer_uses_numbered_list(self):
+        payload = self.ask("komposisinya apa kak?")
+        content = self.reply_text(payload)
+
+        self.assertEqual(payload["_meta"]["agent"], "syifa_composition_template")
+        self.assertIn("Komposisi Sukumba", content)
+        for item in [
+            "1. Susu Kuda Sumbawa",
+            "2. Krimer Nabati",
+            "3. Padatan Susu",
+            "4. Ekstrak Jahe",
+            "5. Ekstrak Sereh",
+            "6. Ekstrak Kayu Manis",
+            "7. Ekstrak Kunyit",
+        ]:
+            self.assertIn(item, content)
+        self.assertNotIn("- Susu Kuda", content)
+
+    def test_generic_order_interest_starts_fresh_order_form(self):
+        payload = self.ask(
+            "mau order kak",
+            history=[
+                {"role": "user", "content": "badan pegal linu kak"},
+                {"role": "assistant", "content": "Paling terasa di bagian mana, Kak?"},
+            ],
+            profile={
+                "active_flow": "consultation",
+                "complaint": "pegal/linu di kaki",
+                "duration": "1 bulan",
+            },
+        )
+        content = self.reply_text(payload)
+        updates = payload["_meta"]["profile_updates"]
+
+        self.assertEqual(payload["_meta"]["intent"], "order")
+        self.assertTrue(payload["_meta"].get("start_order"))
+        self.assertEqual(updates.get("active_flow"), "order")
+        self.assertEqual(updates.get("pending_slot"), "order_form")
+        self.assertIn("Nama:", content)
+        self.assertIn("Pembayaran: COD/TRF", content)
+        self.assertNotIn("sudah sekitar 1 bulan", content.lower())
+
+    def test_consult_only_request_does_not_reuse_stale_pain_history(self):
+        payload = self.ask(
+            "mau konsul dulu kak",
+            history=[
+                {"role": "user", "content": "pegal linu di kaki kak"},
+                {"role": "assistant", "content": "Sudah berapa lama Kak?"},
+                {"role": "user", "content": "sudah satu bulan kak"},
+            ],
+            profile={
+                "active_flow": "consultation",
+                "complaint": "pegal/linu di kaki",
+                "duration": "1 bulan",
+                "last_question_id": "ask_pain_detail",
+                "pending_slot": "pain_detail",
+            },
+        )
+        content = self.reply_text(payload).lower()
+        updates = payload["_meta"].get("profile_updates", {})
+
+        self.assertIn("ceritain", content)
+        self.assertNotIn("pegal/linu", content)
+        self.assertNotIn("1 bulan", content)
+        self.assertEqual(updates.get("complaint"), "")
+        self.assertEqual(updates.get("duration"), "")
+
+
+    def test_health_hilang_timbul_is_not_delivery_complaint(self):
+        from sukumba_core import operational_helpers
+
+        self.assertFalse(operational_helpers.is_operational_complaint("hilang timbul kak"))
+        self.assertEqual(operational_helpers.complaint_type_from_text("hilang timbul kak"), "")
+        self.assertTrue(operational_helpers.is_operational_complaint("paket saya hilang kak"))
+        self.assertEqual(operational_helpers.complaint_type_from_text("paket saya hilang kak"), "delivery")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,6 @@
+.env
+node_modules/
+auth_info_baileys/
+data/
+*.log
+npm-debug.log*

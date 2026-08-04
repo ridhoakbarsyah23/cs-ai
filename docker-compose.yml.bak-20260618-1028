@@ -1,0 +1,52 @@
+services:
+  ai-service-docker:
+    build:
+      context: ./ai-service
+    container_name: ai-service-docker
+    env_file:
+      - ./ai-service/.env
+    environment:
+      AI_SERVICE_PORT: "6001"
+      ADMIN_URL: "http://admin-panel-docker:9101"
+      WA_GATEWAY_URL: "http://wa-gateway-docker:8001"
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "6001:6001"
+    restart: unless-stopped
+
+  admin-panel-docker:
+    build:
+      context: ./admin-panel
+    container_name: admin-panel-docker
+    env_file:
+      - ./admin-panel/.env
+    environment:
+      ADMIN_PANEL_PORT: "9101"
+      AI_URL: "http://ai-service-docker:6001"
+      WA_GATEWAY_URL: "http://wa-gateway-docker:8001"
+    volumes:
+      - ./admin-panel:/app
+      - ./data:/app/data
+    ports:
+      - "9101:9101"
+    depends_on:
+      - ai-service-docker
+    restart: unless-stopped
+
+  wa-gateway-docker:
+    build:
+      context: ./wa-gateway
+    container_name: wa-gateway-docker
+    env_file:
+      - ./wa-gateway/.env
+    environment:
+      WA_GATEWAY_PORT: "8001"
+      ADMIN_URL: "http://admin-panel-docker:9101"
+      AI_URL: "http://ai-service-docker:6001"
+    volumes:
+      - ./data:/app/data
+      - ./data/auth_info_baileys:/app/auth_info_baileys
+    ports:
+      - "8001:8001"
+    restart: unless-stopped

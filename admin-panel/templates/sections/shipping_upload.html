@@ -1,0 +1,63 @@
+      <!-- SHIPPING TRACKING UPLOAD -->
+      <div class="section" id="section-shipping-upload">
+        <div class="expedition-upload-shell">
+          <div class="expedition-simple-head">
+            <div>
+              <div class="kb-title">Upload resi pengiriman</div>
+              <div class="kb-copy">Masukkan file dari ekspedisi, lalu sistem akan mengisi resi ke pesanan yang cocok.</div>
+            </div>
+            <button class="btn btn-ghost" type="button" onclick="downloadExpeditionTemplate()">Download Template</button>
+          </div>
+
+          <div class="expedition-steps" aria-label="Langkah upload resi">
+            <div><span>1</span><strong>Download template</strong><small>Pakai format yang sudah disiapkan.</small></div>
+            <div><span>2</span><strong>Isi resi</strong><small>Minimal isi nomor resi dan identitas pesanan.</small></div>
+            <div><span>3</span><strong>Upload file</strong><small>Resi masuk otomatis ke pesanan yang cocok.</small></div>
+          </div>
+
+          <div class="expedition-upload-grid">
+            <div class="expedition-upload-panel">
+              <div class="expedition-upload-head">
+                <div>
+                  <div class="expedition-upload-title">Pilih file resi</div>
+                  <div class="expedition-upload-sub">File bisa berupa CSV atau Excel.</div>
+                </div>
+              </div>
+
+              <label class="expedition-dropzone" for="expedition-upload-file">
+                <input id="expedition-upload-file" type="file" accept=".csv,.xlsx,.xlsm" onchange="handleExpeditionFileChange()">
+                <span class="expedition-drop-icon">&#x1F4E6;</span>
+                <strong id="expedition-upload-file-name">Klik untuk pilih file</strong>
+                <small>CSV, XLSX, atau XLSM</small>
+              </label>
+
+              <label class="expedition-overwrite-row">
+                <input type="checkbox" id="expedition-notify-customer">
+                <span><strong>Kirim WhatsApp otomatis</strong><small>Customer langsung mendapat info resi setelah data cocok.</small></span>
+              </label>
+
+              <div class="expedition-upload-actions">
+                <button class="btn btn-primary" type="button" onclick="uploadExpeditionFile()">Mulai Cocokkan Resi</button>
+                <button class="btn btn-ghost" type="button" onclick="resetExpeditionUpload()">Bersihkan</button>
+              </div>
+            </div>
+
+            <div class="expedition-format-panel">
+              <div class="expedition-upload-title">Isi file</div>
+              <div class="expedition-format-note">Gunakan <strong>order_id</strong> jika ada. Kalau tidak ada, isi <strong>nomor_wa</strong> atau <strong>nama</strong>.</div>
+              <div class="expedition-column-list">
+                <div><span class="column-badge required">Wajib</span><strong>resi</strong><small>Nomor resi pengiriman</small></div>
+                <div><span class="column-badge best">Paling aman</span><strong>order_id</strong><small>Nomor order dari sistem</small></div>
+                <div><span class="column-badge helpful">Pengganti</span><strong>nomor_wa / nama</strong><small>Dipakai jika order_id kosong</small></div>
+                <div><span class="column-badge optional">Opsional</span><strong>kurir / layanan</strong><small>Contoh: JNE / REG</small></div>
+              </div>
+              <div class="expedition-example">
+                <span>Contoh baris</span>
+                <strong>OID260703SB001, JNE123456789, JNE, REG</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="expedition-result" id="expedition-upload-result" style="display:none"></div>
+        </div>
+      </div>
