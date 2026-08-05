@@ -1,6 +1,30 @@
 // ================================================================
 // SETTINGS
 // ================================================================
+var currentSettingsTab = "appearance";
+try { currentSettingsTab = localStorage.getItem("settings_tab") || currentSettingsTab; } catch (_e) {}
+
+function setSettingsTab(tab){
+  currentSettingsTab = tab || "appearance";
+  if (!document.getElementById("settings-tab-" + currentSettingsTab)) currentSettingsTab = "appearance";
+  try { localStorage.setItem("settings_tab", currentSettingsTab); } catch (_e) {}
+  document.querySelectorAll("#section-settings .settings-tab").forEach(function(btn){
+    var active = btn.dataset.settingsTab === currentSettingsTab;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  document.querySelectorAll("#section-settings .settings-tab-panel").forEach(function(panel){
+    var active = panel.id === "settings-tab-" + currentSettingsTab;
+    panel.classList.toggle("active", active);
+    panel.hidden = !active;
+  });
+}
+
+function initSettingsTabs(){
+  setSettingsTab(currentSettingsTab);
+}
+
+document.addEventListener("DOMContentLoaded", initSettingsTabs);
 async function loadSettings(){
   var s = await api.get("/api/settings");
   document.getElementById("s-name").value = s.company_name||"";

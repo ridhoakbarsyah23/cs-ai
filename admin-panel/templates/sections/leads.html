@@ -1,36 +1,19 @@
       <div class="section" id="section-leads">
         <div class="leads-shell">
           <div class="leads-toolbar card" aria-label="Filter leads">
-            <div class="leads-status-tabs filter-tabs">
-              <button class="filter-tab active" type="button" data-lead-status="" onclick="setLeadStatusFilter('')">Semua</button>
-              <button class="filter-tab" type="button" data-lead-status="Leads" onclick="setLeadStatusFilter('Leads')">Leads</button>
-              <button class="filter-tab" type="button" data-lead-status="Repeat Order" onclick="setLeadStatusFilter('Repeat Order')">Repeat Order</button>
-              <button class="filter-tab" type="button" data-lead-status="Closing" onclick="setLeadStatusFilter('Closing')">Closing</button>
-              <button class="filter-tab" type="button" data-lead-status="Follow Up" onclick="setLeadStatusFilter('Follow Up')">Follow Up</button>
-            </div>
+
             <div class="leads-filter-grid">
               <div class="lead-search-field">
                 <span aria-hidden="true">&#x1F50D;</span>
                 <input class="input" id="lead-filter-q" placeholder="Cari nomor, konteks, atau catatan" oninput="debounceLeadsSearch()">
               </div>
-              <select class="input" id="lead-filter-status" onchange="syncLeadStatusTab(); setLeadPage(1); loadLeads();">
-                <option value="">Tahap Customer</option>
-                <option>Leads</option>
-                <option>Repeat Order</option>
-                <option>Closing</option>
-                <option>Follow Up</option>
-              </select>
+
               <select class="input" id="lead-filter-customer" onchange="setLeadPage(1); loadLeads();">
                 <option value="">Jenis Customer</option>
                 <option value="new">Customer Baru</option>
                 <option value="ordered">Sudah Order</option>
               </select>
-              <select class="input" id="lead-filter-activity" onchange="setLeadPage(1); loadLeads();">
-                <option value="">Status Aktivitas</option>
-                <option value="active">Active</option>
-                <option value="warm">Warm</option>
-                <option value="loss">Loss</option>
-              </select>
+
               <select class="input" id="lead-filter-period" onchange="changeLeadPeriod()">
                 <option value="day">Hari ini</option>
                 <option value="week">Minggu ini</option>
@@ -41,7 +24,7 @@
               </select>
               <input class="input lead-date-filter" id="lead-filter-start" type="date" onchange="setLeadPage(1); loadLeads();" hidden>
               <input class="input lead-date-filter" id="lead-filter-end" type="date" onchange="setLeadPage(1); loadLeads();" hidden>
-              <label class="lead-archive-toggle"><input type="checkbox" id="lead-filter-archived" onchange="setLeadPage(1); loadLeads();"> Tampilkan Arsip</label>
+
               <button class="btn btn-ghost btn-sm lead-reset-btn" type="button" onclick="resetLeadFilters()">Reset</button>
             </div>
             <div class="lead-active-filters" id="lead-active-filters"></div>

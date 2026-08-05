@@ -1,5 +1,14 @@
       <!-- SETTINGS -->
       <div class="section" id="section-settings">
+        <div class="settings-tabs" role="tablist" aria-label="Pengaturan">
+          <button class="settings-tab active" type="button" data-settings-tab="appearance" onclick="setSettingsTab('appearance')" role="tab" aria-selected="true">Tampilan</button>
+          <button class="settings-tab" type="button" data-settings-tab="business" onclick="setSettingsTab('business')" role="tab" aria-selected="false">Profil Bisnis</button>
+          <button class="settings-tab" type="button" data-settings-tab="ai" onclick="setSettingsTab('ai')" role="tab" aria-selected="false">AI Engine</button>
+          <button class="settings-tab" type="button" data-settings-tab="telegram" onclick="setSettingsTab('telegram')" role="tab" aria-selected="false">Telegram Bot</button>
+          <button class="settings-tab" type="button" data-settings-tab="memory" onclick="setSettingsTab('memory')" role="tab" aria-selected="false">Memory</button>
+          <button class="settings-tab" type="button" data-settings-tab="whitelist" onclick="setSettingsTab('whitelist')" role="tab" aria-selected="false">Whitelist</button>
+        </div>
+        <div class="settings-tab-panel active" id="settings-tab-appearance" role="tabpanel">
         <div class="settings-section">
           <div class="settings-title">&#x2699;&#xFE0F; Tampilan & Notifikasi</div>
           <div class="settings-control-grid">
@@ -28,6 +37,8 @@
             </div>
           </div>
         </div>
+        </div>
+        <div class="settings-tab-panel" id="settings-tab-business" role="tabpanel" hidden>
         <div class="settings-section">
           <div class="settings-title">&#x1F3E2; Informasi Perusahaan</div>
           <div class="grid-2">
@@ -37,6 +48,8 @@
             <div class="form-row"><label class="label">Jam Operasional</label><input class="input" id="s-hours"></div>
           </div>
         </div>
+        </div>
+        <div class="settings-tab-panel" id="settings-tab-ai" role="tabpanel" hidden>
         <div class="settings-section">
           <div class="settings-title">&#x1F916; AI Engine</div>
           <div class="grid-2">
@@ -68,6 +81,8 @@
           </div>
           <button class="btn btn-primary" onclick="saveSettings()">&#x1F4BE; Simpan Pengaturan</button>
         </div>
+        </div>
+        <div class="settings-tab-panel" id="settings-tab-telegram" role="tabpanel" hidden>
         <div class="settings-section">
           <div class="settings-title">&#x2708;&#xFE0F; Telegram Bot</div>
           <div class="grid-2">
@@ -76,6 +91,8 @@
           </div>
           <button class="btn btn-ghost btn-sm" onclick="saveTgToken()">&#x1F4BE; Simpan Token</button>
         </div>
+        </div>
+        <div class="settings-tab-panel" id="settings-tab-memory" role="tabpanel" hidden>
         <div class="settings-section">
           <div class="settings-title">&#x1F9EA; Testing Memory</div>
           <div class="grid-2">
@@ -87,8 +104,11 @@
           </div>
           <div id="memory-reset-result" style="font-size:12px;color:var(--text2);line-height:1.5"></div>
         </div>
+        </div>
+        <div class="settings-tab-panel" id="settings-tab-whitelist" role="tabpanel" hidden>
         <div class="settings-section">
           <div class="settings-title"><span>&#x1F465; Telegram Whitelist</span><button class="btn btn-primary btn-sm" onclick="openAddTgUser()">&#x2795; Tambah</button></div>
           <div id="tg-users-list"></div>
+        </div>
         </div>
       </div>

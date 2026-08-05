@@ -1718,6 +1718,7 @@ def conversation_agent(msg, history, cfg, profile=None, knowledge_context=''):
 
     profile_context = profile_to_prompt(profile)
     last_ai = last_assistant_message(history)
+    product_info = get_product_info()
     system = f"""{SUKUMBA_PERSONA_CONTRACT}
 {CONTEXTUAL_REPLY_GUIDE}
 Tugasmu menanggapi pesan lanjutan atau pesan ambigu dalam chat WhatsApp.
@@ -1729,6 +1730,9 @@ Aturan:
 - Jangan pitching produk kalau customer belum bertanya produk atau belum konsultasi.
 - Jangan menebak keluhan seperti stamina drop, ereksi, atau cepat keluar kalau customer belum menyebutnya.
 - Jangan menyebut internal agent, routing, atau memory.
+
+Data Produk & Harga Resmi:
+{product_info}
 
 Konteks customer:
 {profile_context}
