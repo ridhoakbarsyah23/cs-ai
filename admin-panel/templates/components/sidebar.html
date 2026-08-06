@@ -3,37 +3,80 @@
     <img src="{{ url_for('static', filename='uploads/closinginai-white.png') }}" class="brand-logo-full brand-logo-dark" alt="Closingin AI by MJO Labs">
     <img src="{{ url_for('static', filename='uploads/closinginai-black.png') }}" class="brand-logo-full brand-logo-light" alt="" aria-hidden="true">
   </div>
-  <div class="nav-section">Menu</div>
-  <div class="nav-item" onclick="showSection('whatsapp')"><i class="nav-icon" data-lucide="smartphone" aria-hidden="true"></i> WhatsApp</div>
-  <div class="nav-item" onclick="showSection('products')"><i class="nav-icon" data-lucide="package" aria-hidden="true"></i> Produk</div>
-  <div class="nav-item" onclick="showSection('faqs')"><i class="nav-icon" data-lucide="circle-help" aria-hidden="true"></i> FAQ</div>
-  <div class="nav-item" onclick="showSection('testimonials')"><i class="nav-icon" data-lucide="image" aria-hidden="true"></i> Testimoni</div>
-  <div class="nav-item" onclick="showSection('cs-templates')"><i class="nav-icon" data-lucide="file-text" aria-hidden="true"></i> CS Templates</div>
-  <div class="nav-item" onclick="showSection('test')"><i class="nav-icon" data-lucide="flask-conical" aria-hidden="true"></i> Test AI</div>
-  <div class="nav-item" onclick="showSection('prompt')"><i class="nav-icon" data-lucide="pencil" aria-hidden="true"></i> Prompt Agent
+
+  <div class="nav-item" onclick="showSection('whatsapp')"><i class="nav-icon" data-lucide="message-circle" aria-hidden="true"></i> Live Chat</div>
+  
+  <div class="nav-item accordion-toggle" onclick="toggleSidebarGroup('group-sales')">
+    <i class="nav-icon" data-lucide="shopping-bag" aria-hidden="true"></i> <span style="flex: 1;">Penjualan</span>
+    <i class="nav-icon chevron" data-lucide="chevron-down" aria-hidden="true" style="margin-left: auto; width: 16px;"></i>
   </div>
-  <div class="nav-section" style="margin-top:12px">Data</div>
-  <div class="nav-item" onclick="showSection('leads')"><i class="nav-icon" data-lucide="users" aria-hidden="true"></i> Leads</div>
-  <div class="nav-item" onclick="showSection('orders')"><i class="nav-icon" data-lucide="shopping-cart" aria-hidden="true"></i> Pesanan <span
-      class="nav-badge" id="new-order-count" style="display:none">0</span></div>
-  <div class="nav-item" onclick="showSection('finance')"><i class="nav-icon" data-lucide="credit-card" aria-hidden="true"></i> Pembayaran <span
-      class="nav-badge" id="pending-proof-count" style="display:none">0</span></div>
-  <div class="nav-item" onclick="showSection('shipping')"><i class="nav-icon" data-lucide="truck" aria-hidden="true"></i> Cek Ongkir</div>
-  <div class="nav-item" style="display:none" onclick="showSection('shipping-upload')"><i class="nav-icon" data-lucide="upload" aria-hidden="true"></i> Upload Ekspedisi</div>
+  <div class="nav-group" id="group-sales" style="display: none;">
+    <div class="nav-item" onclick="showSection('leads')"><i class="nav-icon" data-lucide="users" aria-hidden="true"></i> Leads</div>
+    <div class="nav-item" onclick="showSection('orders')"><i class="nav-icon" data-lucide="shopping-cart" aria-hidden="true"></i> Pesanan <span class="nav-badge pulse" id="new-order-count" style="display:none">0</span></div>
+    <div class="nav-item" onclick="showSection('finance')"><i class="nav-icon" data-lucide="credit-card" aria-hidden="true"></i> Pembayaran <span class="nav-badge pulse" id="pending-proof-count" style="display:none">0</span></div>
+  </div>
+
+  <div class="nav-item accordion-toggle" onclick="toggleSidebarGroup('group-knowledge')">
+    <i class="nav-icon" data-lucide="book-open" aria-hidden="true"></i> <span style="flex: 1;">Knowledge Base</span>
+    <i class="nav-icon chevron" data-lucide="chevron-down" aria-hidden="true" style="margin-left: auto; width: 16px;"></i>
+  </div>
+  <div class="nav-group" id="group-knowledge" style="display: none;">
+    <div class="nav-item" onclick="showSection('products')"><i class="nav-icon" data-lucide="package" aria-hidden="true"></i> Produk</div>
+    <div class="nav-item" onclick="showSection('faqs')"><i class="nav-icon" data-lucide="circle-help" aria-hidden="true"></i> FAQ</div>
+    <div class="nav-item" onclick="showSection('testimonials')"><i class="nav-icon" data-lucide="image" aria-hidden="true"></i> Testimoni</div>
+    <div class="nav-item" onclick="showSection('cs-templates')"><i class="nav-icon" data-lucide="file-text" aria-hidden="true"></i> CS Templates</div>
+  </div>
+
+  <div class="nav-item accordion-toggle" onclick="toggleSidebarGroup('group-ai')">
+    <i class="nav-icon" data-lucide="bot" aria-hidden="true"></i> <span style="flex: 1;">Pusat AI</span>
+    <i class="nav-icon chevron" data-lucide="chevron-down" aria-hidden="true" style="margin-left: auto; width: 16px;"></i>
+  </div>
+  <div class="nav-group" id="group-ai" style="display: none;">
+    <div class="nav-item" onclick="showSection('ai-system')"><i class="nav-icon" data-lucide="brain" aria-hidden="true"></i> Otak AI</div>
+    <div class="nav-item" onclick="showSection('prompt')"><i class="nav-icon" data-lucide="pencil" aria-hidden="true"></i> Prompt Agent</div>
+    <div class="nav-item" onclick="showSection('test')"><i class="nav-icon" data-lucide="flask-conical" aria-hidden="true"></i> Test AI</div>
+  </div>
+
+  <div class="nav-item accordion-toggle" onclick="toggleSidebarGroup('group-ops')">
+    <i class="nav-icon" data-lucide="briefcase" aria-hidden="true"></i> <span style="flex: 1;">Operasional</span>
+    <i class="nav-icon chevron" data-lucide="chevron-down" aria-hidden="true" style="margin-left: auto; width: 16px;"></i>
+  </div>
+  <div class="nav-group" id="group-ops" style="display: none;">
+    <div class="nav-item" onclick="showSection('shipping')"><i class="nav-icon" data-lucide="truck" aria-hidden="true"></i> Cek Ongkir</div>
+    <div class="nav-item" style="display:none" onclick="showSection('shipping-upload')"><i class="nav-icon" data-lucide="upload" aria-hidden="true"></i> Upload Ekspedisi</div>
+  </div>
+
   <div class="nav-item" onclick="showSection('logs')"><i class="nav-icon" data-lucide="chart-column" aria-hidden="true"></i> Analitik</div>
-  <div class="nav-item" onclick="showSection('ai-system')"><i class="nav-icon" data-lucide="brain" aria-hidden="true"></i> Otak AI</div>
-  <div class="nav-section" style="margin-top:12px">System</div>
-  <div class="nav-item" onclick="showSection('settings')"><i class="nav-icon" data-lucide="settings" aria-hidden="true"></i> Pengaturan
+
+  <div class="nav-section" style="margin-top:12px; cursor:default; pointer-events:none;">
+    <div class="nav-section-title">System</div>
   </div>
+  <div class="nav-item" onclick="showSection('settings')"><i class="nav-icon" data-lucide="settings" aria-hidden="true"></i> Pengaturan</div>
   <div class="nav-item" onclick="showSection('developer-support')"><i class="nav-icon" data-lucide="headset" aria-hidden="true"></i> Bantuan</div>
   <div class="nav-item" onclick="location.href='/logout'"><i class="nav-icon" data-lucide="log-out" aria-hidden="true"></i> Keluar</div>
-  <div class="sidebar-footer">
+  
+  <div class="sidebar-footer" style="display: none;">
     <div class="wa-bar">
       <div class="dot disconnected" id="sidebar-dot"></div>
       <div style="min-width:0">
         <div style="font-weight:600;font-size:12px" id="sidebar-status">Terputus</div>
-        <div style="font-size:10px;color:var(--text3)">WhatsApp</div>
+        <div style="font-size:10px;color:var(--text3)">Status Gateway</div>
       </div>
     </div>
   </div>
 </aside>
+
+<script>
+function toggleSidebarGroup(groupId) {
+  const group = document.getElementById(groupId);
+  const section = group.previousElementSibling;
+  const chevron = section.querySelector('.chevron');
+  if (group.style.display === 'none' || !group.style.display) {
+    group.style.display = 'block';
+    if(chevron) chevron.style.transform = 'rotate(180deg)';
+  } else {
+    group.style.display = 'none';
+    if(chevron) chevron.style.transform = 'rotate(0deg)';
+  }
+}
+</script>

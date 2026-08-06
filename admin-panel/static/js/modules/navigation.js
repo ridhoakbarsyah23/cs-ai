@@ -7,6 +7,12 @@ function setActiveNav(sectionName) {
     item.classList.remove("active");
     if (item.getAttribute("onclick") === "showSection('" + sectionName + "')") {
       item.classList.add("active");
+      var group = item.closest('.nav-group');
+      if (group) {
+        group.style.display = 'block';
+        var chevron = group.previousElementSibling.querySelector('.chevron');
+        if(chevron) chevron.style.transform = 'rotate(180deg)';
+      }
     }
   });
 }

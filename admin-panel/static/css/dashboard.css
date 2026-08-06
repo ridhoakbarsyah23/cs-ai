@@ -8146,7 +8146,7 @@ select:invalid {
 ================================================================ */
 .theme-choice {
   display: inline-grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 4px;
   min-width: 0;
   padding: 4px;
@@ -9966,3 +9966,91 @@ input[type="text"], input[type="number"], input[type="search"], input[type="date
 .wa-modern-card:not(.loading-skeleton) .wa-skeleton-view { display: none !important; }
 .wa-modern-card:not(.loading-skeleton) .wa-real-view { display: contents !important; }
 
+
+/* Shimmer Skeleton Button Animation */
+.btn.is-loading {
+  position: relative;
+  overflow: hidden;
+  color: transparent !important;
+  pointer-events: none;
+  background-color: var(--border) !important;
+  border-color: transparent !important;
+}
+.btn.is-loading i {
+  visibility: hidden;
+}
+.btn.is-loading::after {
+  content: "";
+  position: absolute;
+  top: 0; left: -100%; width: 50%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  animation: btn-shimmer 1.2s infinite;
+}
+:root[data-theme="dark"] .btn.is-loading,
+:root[data-theme="brand-dark"] .btn.is-loading {
+  background-color: var(--surface2) !important;
+}
+:root[data-theme="dark"] .btn.is-loading::after,
+:root[data-theme="brand-dark"] .btn.is-loading::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+}
+@keyframes btn-shimmer {
+  100% { left: 100%; }
+}
+
+/* YouTube Skeleton Loader for Connecting Section */
+.wa-modern-connecting.yt-skeleton .skeleton-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--surface2);
+  margin: 0 auto 16px;
+  position: relative;
+  overflow: hidden;
+}
+.wa-modern-connecting.yt-skeleton #wa-connecting-title,
+.wa-modern-connecting.yt-skeleton #wa-connecting-sub {
+  color: transparent !important;
+  background: var(--surface2);
+  border-radius: 6px;
+  position: relative;
+  overflow: hidden;
+  margin: 10px auto;
+}
+.wa-modern-connecting.yt-skeleton #wa-connecting-title {
+  height: 24px;
+  width: 50%;
+}
+.wa-modern-connecting.yt-skeleton #wa-connecting-sub {
+  height: 16px;
+  width: 70%;
+}
+.wa-modern-connecting.yt-skeleton .skeleton-avatar::after,
+.wa-modern-connecting.yt-skeleton #wa-connecting-title::after,
+.wa-modern-connecting.yt-skeleton #wa-connecting-sub::after {
+  content: "";
+  position: absolute;
+  top: 0; left: -100%; width: 50%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  animation: yt-shimmer 1.5s infinite linear;
+}
+:root[data-theme="dark"] .wa-modern-connecting.yt-skeleton .skeleton-avatar::after,
+:root[data-theme="brand-dark"] .wa-modern-connecting.yt-skeleton .skeleton-avatar::after,
+:root[data-theme="dark"] .wa-modern-connecting.yt-skeleton #wa-connecting-title::after,
+:root[data-theme="brand-dark"] .wa-modern-connecting.yt-skeleton #wa-connecting-title::after,
+:root[data-theme="dark"] .wa-modern-connecting.yt-skeleton #wa-connecting-sub::after,
+:root[data-theme="brand-dark"] .wa-modern-connecting.yt-skeleton #wa-connecting-sub::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+}
+@keyframes yt-shimmer {
+  100% { left: 100%; }
+}
+
+/* Spin animation for WA connecting icon */
+#wa-status-big.connecting #wa-status-emoji i {
+  animation: wa-spin 1.5s linear infinite;
+}
+@keyframes wa-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
