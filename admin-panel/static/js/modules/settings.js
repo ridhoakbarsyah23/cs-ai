@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", initSettingsTabs);
 async function loadSettings(){
   var s = await api.get("/api/settings");
   document.getElementById("s-name").value = s.company_name||"";
+  document.getElementById("s-wa-gateway").value = s.wa_gateway_number||"";
   document.getElementById("s-location").value = s.company_location||"";
   document.getElementById("s-hours").value = s.company_hours||"";
   document.getElementById("s-contact").value = s.company_contact||"";
@@ -50,6 +51,7 @@ async function loadSettings(){
 async function saveSettings(){
   await api.post("/api/settings", {
     company_name: document.getElementById("s-name").value,
+    wa_gateway_number: document.getElementById("s-wa-gateway").value,
     company_location: document.getElementById("s-location").value,
     company_hours: document.getElementById("s-hours").value,
     company_contact: document.getElementById("s-contact").value,
@@ -162,5 +164,21 @@ async function resetCustomerMemory(){
   } catch(e){
     out.textContent = "Gagal reset: " + e.message;
     toast("Gagal reset memory", "var(--red)");
+  }
+}
+
+async function unlockAiSettings() {
+  const pwd = document.getElementById("dev-password-input").value;
+  if(!pwd) {
+    toast("Masukkan kata sandi!", "var(--red)");
+    return;
+  }
+  const res = await api.post("/api/verify-dev", { password: pwd });
+  if(res.success) {
+    document.getElementById("ai-engine-lock").style.display = "none";
+    document.getElementById("ai-engine-form").style.display = "block";
+    toast("Akses AI Engine dibuka!");
+  } else {
+    toast("Kata sandi salah!", "var(--red)");
   }
 }

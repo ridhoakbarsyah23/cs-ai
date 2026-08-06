@@ -36,7 +36,14 @@ function focusWASectionOnMobile(sectionId) {
 function setWAButtonsLoading(isLoading) {
   ["wa-refresh-btn", "wa-reconnect-btn", "wa-reset-session-btn", "wa-disconnect-btn"].forEach(function (id) {
     var button = document.getElementById(id);
-    if (button) button.disabled = isLoading;
+    if (button) {
+      button.disabled = isLoading;
+      if (isLoading) {
+        button.classList.add("is-loading");
+      } else {
+        button.classList.remove("is-loading");
+      }
+    }
   });
 }
 

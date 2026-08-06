@@ -62,6 +62,7 @@ ALLOWED_SETTING_KEYS = {
     'company_location',
     'company_hours',
     'company_contact',
+    'wa_gateway_number',
     'llm_provider',
     'llm_api_url',
     'llm_api_key',
@@ -208,6 +209,15 @@ def update_settings():
         set_setting(key, value)
     logger.info("Settings updated")
     return jsonify({'success': True, 'rejected': rejected})
+
+@app.route('/api/verify-dev', methods=['POST'])
+@login_required
+def verify_dev():
+    payload = request.get_json(silent=True) or {}
+    pwd = payload.get('password', '')
+    if pwd == ADMIN_PASSWORD:
+        return jsonify({'success': True})
+    return jsonify({'success': False})
 
 @app.route('/api/public/settings', methods=['GET'])
 @require_internal_auth

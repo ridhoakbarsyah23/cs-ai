@@ -115,6 +115,11 @@ async function loadShippingRegions() {
       .then(function (data) {
         shippingRegions = data.regions || [];
         return shippingRegions;
+      })
+      .catch(function (err) {
+        console.warn("regions-id.json tidak ditemukan, mengabaikan data wilayah:", err);
+        shippingRegions = [];
+        return shippingRegions;
       });
   }
   return shippingRegionsPromise;

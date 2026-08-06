@@ -18,10 +18,10 @@
                 <div class="settings-control-sub">Pilih tema standar atau varian terang/gelap Closingin AI.</div>
               </div>
               <div class="theme-choice settings-toggle-btn" role="radiogroup" aria-label="Mode tampilan dashboard">
-                <button class="theme-option" type="button" data-theme-option="light" role="radio" aria-checked="false">Terang</button>
-                <button class="theme-option" type="button" data-theme-option="dark" role="radio" aria-checked="false">Gelap</button>
-                <button class="theme-option" type="button" data-theme-option="brand-light" role="radio" aria-checked="false">CI Terang</button>
-                <button class="theme-option" type="button" data-theme-option="brand-dark" role="radio" aria-checked="false">CI Gelap</button>
+                <button class="theme-option" type="button" data-theme-option="light" role="radio" aria-checked="false">Klasik Terang</button>
+                <button class="theme-option" type="button" data-theme-option="dark" role="radio" aria-checked="false">Klasik Gelap</button>
+                <button class="theme-option" type="button" data-theme-option="brand-light" role="radio" aria-checked="false">Modern Terang</button>
+                <button class="theme-option" type="button" data-theme-option="brand-dark" role="radio" aria-checked="false">Modern Gelap</button>
               </div>
             </div>
             <div class="settings-control-card">
@@ -43,15 +43,29 @@
           <div class="settings-title">&#x1F3E2; Informasi Perusahaan</div>
           <div class="grid-2">
             <div class="form-row"><label class="label">Nama Perusahaan</label><input class="input" id="s-name"></div>
-            <div class="form-row"><label class="label">Kontak WA</label><input class="input" id="s-contact"></div>
+            <div class="form-row"><label class="label">Nomor WA CS (Bot)</label><input class="input" id="s-wa-gateway" placeholder="628xxx"></div>
+            <div class="form-row"><label class="label">Kontak WA Bisnis</label><input class="input" id="s-contact"></div>
             <div class="form-row"><label class="label">Lokasi</label><input class="input" id="s-location"></div>
             <div class="form-row"><label class="label">Jam Operasional</label><input class="input" id="s-hours"></div>
           </div>
+          <button class="btn btn-primary" onclick="saveSettings()">&#x1F4BE; Simpan Pengaturan</button>
         </div>
         </div>
         <div class="settings-tab-panel" id="settings-tab-ai" role="tabpanel" hidden>
         <div class="settings-section">
           <div class="settings-title">&#x1F916; AI Engine</div>
+
+          <div id="ai-engine-lock" style="padding: 20px; border: 1px dashed var(--border); border-radius: 12px; text-align: center; margin-top: 10px;">
+            <i data-lucide="lock" style="width: 32px; height: 32px; margin-bottom: 12px; color: var(--text-dim);"></i>
+            <div style="font-weight: 500; margin-bottom: 6px;">Area Terkunci</div>
+            <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">Masukkan kata sandi Admin untuk membuka pengaturan AI Engine.</div>
+            <div style="display: flex; gap: 8px; justify-content: center; max-width: 300px; margin: 0 auto;">
+              <input type="password" id="dev-password-input" class="input" placeholder="Kata Sandi">
+              <button class="btn btn-primary" onclick="unlockAiSettings()">Buka</button>
+            </div>
+          </div>
+
+          <div id="ai-engine-form" style="display: none;">
           <div class="grid-2">
             <div class="form-row"><label class="label">Provider</label>
               <select class="select" id="s-provider">
@@ -80,6 +94,7 @@
             <div class="form-row"><label class="label">Max Tokens</label><input class="input" id="s-tokens" type="number" min="100" max="2000"></div>
           </div>
           <button class="btn btn-primary" onclick="saveSettings()">&#x1F4BE; Simpan Pengaturan</button>
+          </div>
         </div>
         </div>
         <div class="settings-tab-panel" id="settings-tab-telegram" role="tabpanel" hidden>
