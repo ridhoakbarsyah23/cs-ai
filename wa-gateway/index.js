@@ -23,9 +23,9 @@ const path = require('path');
 const app = express();
 app.use(bodyParser.json());
 
-// 0. ENVIRONMENT CONFIG (Moved to src/config.js)
 const config = require('./src/config');
-const { PORT, ADMIN_URL, AI_URL, MAX_HISTORY, ADMIN_WA, EXPECTED_WA_NUMBER, INTERNAL_API_KEY, INBOUND_BURST_DEBOUNCE_MS, SEND_MESSAGE_TIMEOUT_MS, DEBOUNCE_IDLE_MIN_MS, DEBOUNCE_IDLE_MAX_MS, DEBOUNCE_TYPING_MIN_MS, DEBOUNCE_TYPING_MAX_MS, INITIAL_TYPING_MIN_MS, INITIAL_TYPING_MAX_MS, INTER_BUBBLE_GAP_MIN_MS, INTER_BUBBLE_GAP_MAX_MS, FOLLOWUP_TYPING_MIN_MS, FOLLOWUP_TYPING_MAX_MS, MEDIA_AFTER_TEXT_DELAY_MIN_MS, MEDIA_AFTER_TEXT_DELAY_MAX_MS, PAYMENT_PROOF_REPLY_DELAY_MIN_MS, PAYMENT_PROOF_REPLY_DELAY_MAX_MS, WA_CONNECT_WATCHDOG_MS, requireInternalAuth, axiosConfig, getDashboardPackagePrice, dashboardPriceLines } = config;
+const { PORT, ADMIN_URL, AI_URL, MAX_HISTORY, ADMIN_WA, EXPECTED_WA_NUMBER, INTERNAL_API_KEY, INBOUND_BURST_DEBOUNCE_MS, SEND_MESSAGE_TIMEOUT_MS, DEBOUNCE_IDLE_MIN_MS, DEBOUNCE_IDLE_MAX_MS, DEBOUNCE_TYPING_MIN_MS, DEBOUNCE_TYPING_MAX_MS, INITIAL_TYPING_MIN_MS, INITIAL_TYPING_MAX_MS, INTER_BUBBLE_GAP_MIN_MS, INTER_BUBBLE_GAP_MAX_MS, FOLLOWUP_TYPING_MIN_MS, FOLLOWUP_TYPING_MAX_MS, MEDIA_AFTER_TEXT_DELAY_MIN_MS, MEDIA_AFTER_TEXT_DELAY_MAX_MS, PAYMENT_PROOF_REPLY_DELAY_MIN_MS, PAYMENT_PROOF_REPLY_DELAY_MAX_MS, WA_CONNECT_WATCHDOG_MS, requireInternalAuth, axiosConfig, getDashboardPackagePrice, dashboardPriceLines, fetchDynamicWaNumber } = config;
+const { aiQueue } = require('./src/queue');
 
 // ------------------------------------------------------------------
 // 1. LOGGING (Moved to src/logger.js)
@@ -331,7 +331,8 @@ const {
   getOrderStatusReply,
   saveProfile,
   getActiveHandoff,
-  getAiSystemContext
+  getAiSystemContext,
+  getChatPriority
 } = require('./src/helpers');
 // 5. INTENT DETECTION (Moved to src/intentDetection.js)
 const {
@@ -1597,16 +1598,35 @@ async function processDebouncedBatch({ debounceBatch }) {
         if (idx !== undefined) historyForAi.splice(idx, 1);
       }
 
-      const response = await axios.post(`${AI_URL}/ai-chat`, {
-        content: combinedText,
-        history: historyForAi,
-        profile,
-        userNumber: senderNumber,
-        knowledgeContext: knowledgeContext + orderContext,
-        contextAnalysis: preReplyContextAnalysis,
-        companyInfo,
-        photoCatalog
-      }, axiosConfig);
+      const priority = getChatPriority(from, combinedText);
+      const response = await aiQueue.add(priority, { chatId: debounceBatch.chatId }, 
+        () => axios.post(`${AI_URL}/ai-chat`, {
+          content: combinedText,
+          history: historyForAi,
+          profile,
+          userNumber: senderNumber,
+          knowledgeContext: knowledgeContext + orderContext,
+          contextAnalysis: preReplyContextAnalysis,
+          companyInfo,
+          photoCatalog
+        }, axiosConfig),
+        async (position) => {
+          log('INFO', `Chat ${senderNumber} masuk antrean AI posisi ke-${position}`);
+          const waitMsgs = [
+            "Mohon tunggu sebentar ya Kak, chat Kakak sudah masuk dan akan segera dibalas oleh CS Syifa 😊",
+            "Sebentar ya Kak, Syifa lagi balas chat customer yang lain dulu. Chat Kakak segera dibalas kok 🙏",
+            "Halo Kak! Pesannya sudah masuk ya. Mohon ditunggu sebentar, CS sedang melayani antrean di atas Kakak."
+          ];
+          const waitMsg = waitMsgs[Math.floor(Math.random() * waitMsgs.length)];
+          const waitSequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
+          await sendDebouncedReplySequence(sock, from, senderNumber, [waitMsg], {
+            chatId: debounceBatch.chatId,
+            sequence: waitSequence,
+            mode: 'template',
+            debounceGuard: guard
+          });
+        }
+      );
 
       let aiReply = response.data.choices[0].message.content;
       const aiMeta = response.data._meta || {};
@@ -1954,7 +1974,7 @@ async function connectToWhatsApp() {
   });
 
 
-  currentSock.ev.on('connection.update', (update) => {
+  currentSock.ev.on('connection.update', async (update) => {
     if (generation !== connectionGeneration || sock !== currentSock) {
       log('INFO', 'Ignoring stale WA connection event');
       return;
@@ -1972,7 +1992,8 @@ async function connectToWhatsApp() {
     }
     if (connection === 'open') {
       connectedUser = currentSock.user || null;
-      const expectedNumber = normalizePhoneNumber(EXPECTED_WA_NUMBER);
+      const dynamicWaNumber = await fetchDynamicWaNumber(log);
+      const expectedNumber = normalizePhoneNumber(dynamicWaNumber);
       const actualNumber = connectedPhoneNumber(connectedUser);
       if (expectedNumber && actualNumber && actualNumber !== expectedNumber) {
         log("ERROR", `WA connected to wrong number ${actualNumber}; expected ${expectedNumber}. Resetting session for correct QR scan.`);

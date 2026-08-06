@@ -97,7 +97,19 @@ async function dashboardPriceLines(logFn) {
   } catch (e) {
     if(logFn) logFn('WARN', `Gagal susun daftar harga dashboard: ${e.message}`);
   }
-  return 'Harga promo Sukumba:\\n1 box\\n2 box';
+  return 'Harga promo Sukumba:\n1 box\n2 box';
+}
+
+async function fetchDynamicWaNumber(logFn) {
+  try {
+    const res = await axios.get(`${ADMIN_URL}/api/public/settings`, axiosConfig);
+    if (res.data && res.data.wa_gateway_number) {
+      return res.data.wa_gateway_number;
+    }
+  } catch (e) {
+    if(logFn) logFn('WARN', `Gagal fetch wa_gateway_number dari admin: ${e.message}`);
+  }
+  return EXPECTED_WA_NUMBER;
 }
 
 module.exports = {
@@ -128,5 +140,6 @@ module.exports = {
   requireInternalAuth,
   axiosConfig,
   getDashboardPackagePrice,
-  dashboardPriceLines
+  dashboardPriceLines,
+  fetchDynamicWaNumber
 };

@@ -471,6 +471,7 @@ async function sendMediaAfterDebouncedText(sockRef, from, chatId, sequence, item
   log('INFO', `Menunda media ${item.type}:${item.id} selama ${mediaDelayMs}ms sequence=${sequence.sequenceId}`);
   await waitReplySequenceMs(chatId, sequence, mediaDelayMs, true);
   ensureReplySequenceStillValid(chatId, sequence, true);
+  const { sendCatalogMedia } = require('./intentDetection');
   await sendCatalogMedia(sockRef, from, item);
 }
 
@@ -568,6 +569,20 @@ async function waitForChatProcessingSlot(chatId, runId) {
     ensureDebounceRunCurrent(chatId, runId);
     await sleep(500);
   }
+}
+
+function getChatPriority(from, text) {
+  const lower = String(text || '').toLowerCase();
+  const hasOrderSession = !!orderSessions[from];
+  const isOrderRelated = hasOrderSession || /\b(beli|pesan|pesen|order|checkout|co|transfer|trf|cod|rekening)\b/i.test(lower);
+  
+  if (isOrderRelated) return 3; // Highest priority
+  
+  const isAfterSales = /\b(resi|kurir|pengiriman|sampai|estimasi|komplain|rusak|bocor|palsu|kurang)\b/i.test(lower);
+  
+  if (isAfterSales) return 2; // Medium priority
+  
+  return 1; // Normal priority
 }
 
 function queueDebouncedInboundMessage(payload) {
@@ -1947,7 +1962,7 @@ async function sendMessageWithDelay(sock, from, message, options = {}) {
       return sendMessageWithDelay(sock, from, message, retryOptions);
     }
     log('ERROR', `Gagal kirim balasan ke ${cleanNumber(from)}: ${summarizeBaileysError(e)}`);
-    throw e;
+    return null;
   }
 }
 
@@ -2185,5 +2200,6 @@ module.exports = {
   getOrderStatusReply,
   saveProfile,
   getActiveHandoff,
-  getAiSystemContext
+  getAiSystemContext,
+  getChatPriority
 };
