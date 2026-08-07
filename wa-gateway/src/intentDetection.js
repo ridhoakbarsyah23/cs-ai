@@ -4,7 +4,7 @@ const axios = require('axios');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { ADMIN_URL, AI_URL, MAX_HISTORY, axiosConfig } = config;
+const { ADMIN_URL, AI_URL, MAX_HISTORY, axiosConfig, dashboardPriceLines } = config;
 const helpers = require('./helpers');
 const { cleanNumber, numberFromPhoneJid, phoneJidFromNumber, resolveSenderNumber, isLidJid, resolvePhoneForLid, resolveMessageAddress, normalizePhoneNumber, connectedPhoneNumber, boundedRandomMs, sleep, createCombinedTextFromBatch, isPromoGreetingText, normalizedPromoGreetingReply, orderDataForm, orderHowToReply, isPriceSummaryText, isCompositionReplyText, isDosageReplyText, splitAiOutputIntoBubbles, splitLongTextIntoBubbles, textBubblesFromTemplate, normalizedRecentReplyText, isOrderCriticalReplyText, wasRecentReplyTextSent, markRecentReplyTextSent, startReplySequence, cancelPendingReplySequence, isReplySequenceStillValid, ensureReplySequenceStillValid, presenceTargetJids, sendPresenceWithLog, waitReplySequenceMs, waitDebouncedInitialTyping, sendDebouncedReplySequence, sendMediaAfterDebouncedText, debounceChatId, nextDebounceRunId, isDebounceRunCurrent, nextDebounceScheduleVersion, isDebounceScheduleCurrent, ensureDebounceScheduleCurrent, markInboundSeen, debounceAbortError, isDebounceAbortError, ensureDebounceRunCurrent, normalizeReplyFingerprint, debounceReplyFingerprint, ensureDebounceReplyNotDuplicate, markDebounceReplySent, waitForChatProcessingSlot, queueDebouncedInboundMessage, sendDebounceTyping, finalizeDebouncedProcessing, parseOrderIdentity, cleanDisplayName, isAlreadyProvidedReply, isClosingThanksReply, isSelfRecipientReply, parseQuantity, normalizeFormLabel, cleanFlexibleOrderValue, titleCaseFlexibleOrder, isFlexibleOrderNoiseLine, inferIndonesianProvince, extractFlexibleOrderLocation, parseFlexibleOrderForm, hasConsultationOnlySignal, isDirectConsultationStartRequest, directConsultationStartReply, generalQuestionStartReply, isGreetingOnlyStart, hasProductInfoQuestionSignal, hasOrderDataSignal, isGeneralQuestionStart, isPackageOrderShortcut, shouldSkipOrderFormParsing, parseStructuredOrderForm, buildOrderPrefill, inferOrderPackage, buildOrderProductAndTotal, orderSubtotalFromQuantity, calculateConfirmedOrderTotal, shippingCourierLabelFromData, applyShippingAuditToOrderData, normalizeAddressPart, captureAddressPart, normalizeStructuredOrderFields, cleanOrderStreetForAddress, compactRtRwPart, buildOrderAddress, displayOrderPayment, displayOrderMoney, cleanProductName, formatCleanOrderConfirmation, mergeStructuredOrderFields, structuredOrderPartialFields, missingStructuredOrderReply, storeStructuredOrderPartial, validateStructuredOrder, paymentMode, compactRevisionText, normalizeRevisionCompare, orderPaymentDisplay, orderPaymentPatchValue, activeOrderPayment, isOrderRevisionRequest, isNoRevisionMessage, isRevisionApproval, isRevisionCancel, cleanRevisionValue, stopAtOtherRevisionField, extractRevisionMatch, inferProductRevision, buildRevisionPatch, orderFieldDisplay, orderFieldOldValue, buildRevisionDiff, unchangedRevisionSummary, formatRevisionDraftReply, formatNoRevisionReply, formatRevisionAppliedReply, startOrderRevisionDraft, applyOrderRevisionDraft, handleStructuredOrderForm, isDirectCustomerJid, notifAdminEskalasi, getHistory, saveHistory, unwrapMessageContent, textFromMessageContent, quotedTextFromMessage, incomingPaymentProofMedia, incomingStickerMessage, hasCompletedPostOrderContext, stickerAutoReply, looksLikePaymentProofContext, summarizeMediaDownloadError, bufferFromStream, bufferFromBaileysMedia, handleIncomingPaymentProofMedia, quotedMessageForJid, quotedMessageForMessage, sendMessageWithDelay, sendTextAndRemember, getProfile, looksLikeIncomingOrderData, isOrderStatusQuestion, getOrderStatusReply, saveProfile, getActiveHandoff, getAiSystemContext } = helpers;
 
@@ -1110,7 +1110,6 @@ async function localMultiTopicReplyWithFaqs(text, history = [], profile = {}, fa
   if (isShippingCostQuestion(lower)) add('shipping_cost', localShippingCostReply(lower));
   if (isShippingCourierQuestion(lower)) add('courier', localCourierReply());
   if (isShippingEstimateQuestion(lower)) add('shipping_estimate', localShippingEstimateReply());
-  if (isTestimonialRequest(lower)) add('testimony', 'Boleh Kak, saya kirimkan testimoni customer SUKUMBA ya.');
 
   if (topics.length < 2) return { reply: '', media: [] };
   const priority = { consultation: 0, health_safety: 1, age_eligibility: 2, side_effect: 3, benefit: 4, composition: 5, halal: 6, bpom: 7, dosage: 8, consumption: 9, price: 10, shipping_cost: 11, courier: 12, shipping_estimate: 13, testimony: 14 };
@@ -1235,6 +1234,10 @@ function hasLocalTemplateSignal(text, history = [], profile = {}) {
 }
 
 async function localTemplateReply(text, history = [], profile = {}, isInOrderFlow = false) {
+  const lower = String(text || '').toLowerCase().trim();
+  if (isTestimonialRequest(lower)) {
+    return 'Boleh Kak, saya kirimkan testimoni customer SUKUMBA ya.';
+  }
   return '';
 }
 
@@ -1379,9 +1382,6 @@ async function localSafeFallbackReply(text, history = [], profile = {}, isInOrde
   if (isShippingEstimateQuestion(lower)) {
     return localShippingEstimateReply();
   }
-  if (isTestimonialRequest(lower)) {
-    return 'Boleh Kak, saya kirimkan testimoni customer SUKUMBA ya.';
-  }
   if (isShortPurchaseRequest(lower) && (lastAssistantHasProductContext(history) || (profile && profile.active_flow === 'product') || hasPostOrderContext(history, profile))) {
     return localOrderFormReply();
   }
@@ -1417,9 +1417,6 @@ async function localSafeFallbackReply(text, history = [], profile = {}, isInOrde
     }
     if (isShippingEstimateQuestion(lower)) {
       return localShippingEstimateReply();
-    }
-    if (isTestimonialRequest(lower)) {
-      return 'Boleh Kak, saya kirimkan testimoni customer SUKUMBA ya.';
     }
     if (/\b(cara\s+minum|aturan\s+minum|dosis|minum|konsumsi)\b/i.test(lower)) {
       return 'Sukumba diminum 2x sehari sesudah makan, Kak. Bentuknya susu kuda Sumbawa/herbal, sebagai support stamina dan kondisi tubuh.';

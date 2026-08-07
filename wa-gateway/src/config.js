@@ -92,7 +92,7 @@ async function dashboardPriceLines(logFn) {
   try {
     const products = await getDashboardProductsForPricing(logFn);
     if (products.length) {
-      return 'Harga promo Sukumba:\\n' + products.map(p => `${p.name}: ${p.price}`).join('\\n');
+      return 'Harga promo Sukumba:\n' + products.map(p => `${p.name}: ${p.price}`).join('\n');
     }
   } catch (e) {
     if(logFn) logFn('WARN', `Gagal susun daftar harga dashboard: ${e.message}`);
