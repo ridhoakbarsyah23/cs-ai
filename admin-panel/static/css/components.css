@@ -128,8 +128,21 @@
 }
 
 .nav-group {
-    padding-left: 10px;
+    position: relative;
+    margin-left: 23px;
+    padding-left: 0;
     margin-bottom: 8px;
+    border-left: none;
+}
+
+.nav-group::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 24px;
+    left: 0;
+    width: 2px;
+    background: var(--border);
 }
 
 @keyframes pulse-animation {
@@ -210,7 +223,28 @@
 
 }
 
+.nav-group .nav-item {
+    position: relative;
+    padding-left: 32px;
+}
 
+.nav-group .nav-item .nav-icon {
+    display: none;
+}
+
+.nav-group .nav-item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 16px;
+    height: 50%;
+    border-left: 2px solid var(--border);
+    border-bottom: 2px solid var(--border);
+    border-bottom-left-radius: 10px;
+    pointer-events: none;
+    transition: inherit;
+}
 
 .nav-item:hover {
 

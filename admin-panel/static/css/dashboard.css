@@ -6014,7 +6014,7 @@ table {
   background: var(--wa-card-bg);
   border: 1px solid var(--wa-card-border);
   border-radius: 20px;
-  padding: 32px;
+  padding: 24px;
   text-align: center;
   color: var(--text);
 }
@@ -6122,18 +6122,18 @@ table {
   }
 
   .wa-modern-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
     width: 100%;
   }
 
   .wa-modern-actions .btn {
-    width: 100%;
+    flex: 1 1 calc(50% - 5px);
     justify-content: center;
   }
 
   .wa-modern-actions .btn-danger {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
   }
 
   .wa-modern-connecting {
@@ -6142,12 +6142,8 @@ table {
 }
 
 @media(max-width:480px) {
-  .wa-modern-actions {
-    grid-template-columns: 1fr;
-  }
-
-  .wa-modern-actions .btn-danger {
-    grid-column: auto;
+  .wa-modern-actions .btn {
+    flex: 1 1 100%;
   }
 
   .wa-modern-left {
@@ -6316,7 +6312,7 @@ table {
   border-radius: 0;
 }
 
-@media(max-width:900px) {
+@media(max-width:1100px) {
   .wa-pairing-panel {
     grid-template-columns: 1fr;
     gap: 20px;
@@ -10054,3 +10050,104 @@ input[type="text"], input[type="number"], input[type="search"], input[type="date
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
+
+/* Kanban Board & Modal CSS (Developer Support) */
+.dev-kanban-board {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+.dev-kanban-column {
+  flex: 1;
+  min-width: 280px;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+}
+.dev-kanban-column h3 {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--text2);
+  display: flex;
+  justify-content: space-between;
+}
+.dev-kanban-badge {
+  background: var(--surface2);
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.dev-kanban-empty {
+  color: var(--text3);
+  font-size: 12px;
+  text-align: center;
+  padding: 20px 0;
+}
+.dev-ticket-card {
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: 0.2s;
+}
+.dev-ticket-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+.dev-ticket-card.priority-urgent { border-left: 3px solid var(--error); }
+.dev-ticket-card.priority-high { border-left: 3px solid var(--warning); }
+.dev-ticket-title { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.dev-ticket-meta { font-size: 12px; color: var(--text2); display: flex; justify-content: space-between; align-items: center; }
+
+.dev-upvote {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--surface); padding: 4px 8px; border-radius: 4px;
+  color: var(--primary); font-weight: bold;
+}
+.dev-upvote:hover { filter: brightness(1.2); }
+
+/* Modal / Thread */
+.dev-modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: none; justify-content: center; align-items: center;
+  padding: 24px;
+  z-index: 100;
+}
+.dev-modal-overlay.open { display: flex; }
+
+.dev-modal-content {
+  background: var(--surface);
+  width: 100%; max-width: 600px;
+  border-radius: 12px;
+  display: flex; flex-direction: column;
+  max-height: 90vh;
+  border: 1px solid var(--border);
+}
+.dev-modal-header {
+  padding: 16px 24px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.dev-modal-close { background: none; border: none; color: var(--text); font-size: 24px; cursor: pointer; }
+
+.dev-thread-area {
+  padding: 24px; overflow-y: auto; flex: 1;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.dev-chat-bubble {
+  background: var(--surface2); padding: 12px 16px; border-radius: 8px;
+  max-width: 80%;
+}
+.dev-chat-bubble.admin { background: var(--primary); align-self: flex-end; }
+.dev-chat-bubble.dev { background: var(--surface2); align-self: flex-start; border: 1px solid var(--warning); }
+.dev-chat-meta { font-size: 11px; opacity: 0.7; margin-bottom: 4px; }
+
+.dev-thread-input {
+  padding: 16px 24px; border-top: 1px solid var(--border);
+  display: flex; gap: 8px;
+}
+.dev-thread-input input {
+  flex: 1; padding: 10px 16px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+}
+

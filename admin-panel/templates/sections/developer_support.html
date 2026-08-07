@@ -211,5 +211,24 @@
               </div>
             </form>
           </div>
+          <!-- Modal Interaktif (Thread) -->
+          <div class="dev-modal-overlay" id="dev-ticket-modal">
+            <div class="dev-modal-content">
+              <div class="dev-modal-header">
+                <h3 id="dev-modal-title" style="margin:0">Tiket</h3>
+                <button class="dev-modal-close" onclick="closeDeveloperTicketModal()">×</button>
+              </div>
+              
+              <div class="dev-thread-area" id="dev-thread-messages">
+                <!-- Messages will be rendered here -->
+              </div>
+              
+              <div class="dev-thread-input">
+                <input type="hidden" id="dev-thread-ticket-id">
+                <input type="text" id="dev-thread-input-msg" placeholder="Balas ke developer (atau attach screenshot)..." onkeypress="if(event.key === 'Enter') submitDeveloperTicketThread()">
+                <button class="btn btn-primary" type="button" onclick="submitDeveloperTicketThread()">Kirim</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>

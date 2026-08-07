@@ -341,7 +341,7 @@ async function loadDeveloperTickets(){
       list.innerHTML = '<div class="cs-template-state">' + (developerSupportListMode() === 'feature' ? 'Belum ada request fitur.' : 'Belum ada laporan pengembang.') + '</div>';
       return;
     }
-    list.innerHTML = items.map(renderDeveloperTicketCard).join('');
+    list.innerHTML = renderDeveloperKanbanBoard(items);
   } catch (err) {
     console.error('loadDeveloperTickets error:', err);
     if (count) count.textContent = 'Gagal';
@@ -393,6 +393,115 @@ function renderDeveloperTicketCard(item){
     + '<button class="btn btn-primary btn-sm" type="button" onclick="updateDeveloperTicket(' + escHtml(item.id) + ')">Simpan</button>'
     + '</div>'
     + '</article>';
+}
+
+function renderDeveloperKanbanBoard(items) {
+  var cols = [
+    { id: 'todo', title: 'Menunggu Review', statuses: ['Open', 'Submitted', 'Under Review'] },
+    { id: 'doing', title: 'Dikerjakan', statuses: ['In Progress', 'Building', 'Planned', 'Roadmap'] },
+    { id: 'info', title: 'Butuh Info', statuses: ['Need Info'] },
+    { id: 'done', title: 'Selesai', statuses: ['Resolved', 'Closed', 'Rejected'] }
+  ];
+
+  var html = '<div class="dev-kanban-board">';
+  cols.forEach(function(col) {
+    var colItems = items.filter(function(i) { return col.statuses.includes(i.status); });
+    html += '<div class="dev-kanban-column">';
+    html += '<h3>' + escHtml(col.title) + ' <span class="dev-kanban-badge">' + colItems.length + '</span></h3>';
+    
+    if (colItems.length === 0) {
+      html += '<div class="dev-kanban-empty">Tidak ada tiket</div>';
+    } else {
+      colItems.forEach(function(item) {
+        var priorityClass = item.priority === 'Urgent' ? 'priority-urgent' : (item.priority === 'High' ? 'priority-high' : '');
+        html += '<div class="dev-ticket-card ' + priorityClass + '" onclick="openDeveloperTicketModal(' + escHtml(item.id) + ')">';
+        html += '<div class="dev-ticket-title">#' + escHtml(item.id) + ' ' + escHtml(item.title || '-') + '</div>';
+        html += '<div class="dev-ticket-meta">';
+        html += '<span>' + escHtml(item.reporter || 'Tanpa pelapor') + '</span>';
+        if (developerTicketKind(item) === 'feature_request') {
+           html += '<div class="dev-upvote">👍 ' + (item.id % 5 + 1) + '</div>'; // Dummy upvote count
+        } else {
+           html += '<span style="color:var(--primary)">' + escHtml(developerTicketDisplay(item.status, 'status')) + '</span>';
+        }
+        html += '</div></div>';
+      });
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+  return html;
+}
+
+async function openDeveloperTicketModal(id) {
+  var overlay = document.getElementById('dev-ticket-modal');
+  if (overlay) {
+    document.getElementById('dev-modal-title').textContent = 'Tiket #' + id;
+    document.getElementById('dev-thread-ticket-id').value = id;
+    overlay.classList.add('open');
+    
+    var container = document.getElementById('dev-thread-messages');
+    container.innerHTML = '<div class="cs-template-state">Memuat obrolan...</div>';
+    
+    try {
+      var res = await fetch('/api/developer-tickets/' + id + '/thread', {cache: 'no-store'});
+      var data = await res.json();
+      if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal memuat obrolan');
+      
+      var threads = Array.isArray(data.threads) ? data.threads : [];
+      if (!threads.length) {
+        container.innerHTML = '<div class="cs-template-state">Belum ada obrolan. Ketik pesan di bawah untuk memulai.</div>';
+        return;
+      }
+      
+      container.innerHTML = threads.map(function(t) {
+        var isDev = t.sender === 'developer';
+        return '<div class="dev-chat-bubble ' + (isDev ? 'dev' : 'admin') + '">'
+             + '<div class="dev-chat-meta">' + escHtml(t.sender_name) + ' • ' + escHtml(t.created_at || '') + '</div>'
+             + escHtml(t.message)
+             + '</div>';
+      }).join('');
+      
+      container.scrollTop = container.scrollHeight;
+    } catch (err) {
+      container.innerHTML = '<div class="cs-template-state cs-template-state-error">' + escHtml(err.message) + '</div>';
+    }
+  }
+}
+
+function closeDeveloperTicketModal() {
+  var overlay = document.getElementById('dev-ticket-modal');
+  if (overlay) overlay.classList.remove('open');
+}
+
+async function submitDeveloperTicketThread() {
+  var id = document.getElementById('dev-thread-ticket-id').value;
+  var input = document.getElementById('dev-thread-input-msg');
+  var msg = input.value.trim();
+  
+  if (!id || !msg) return;
+  
+  input.disabled = true;
+  try {
+    var res = await fetch('/api/developer-tickets/' + id + '/thread', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        message: msg,
+        sender: 'admin',
+        sender_name: 'CS / Admin'
+      })
+    });
+    var data = await res.json();
+    if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal mengirim pesan');
+    
+    input.value = '';
+    openDeveloperTicketModal(id); // Reload messages
+  } catch (err) {
+    alert('Error: ' + err.message);
+  } finally {
+    input.disabled = false;
+    input.focus();
+  }
 }
 
 async function submitDeveloperTicket(event){
