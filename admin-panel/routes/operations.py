@@ -2496,6 +2496,32 @@ def create_developer_ticket():
              page_context, attachment_url, now, now))
         ticket_id = c.lastrowid
         row = c.execute('SELECT * FROM developer_tickets WHERE id=?', (ticket_id,)).fetchone()
+        
+        c.execute("SELECT value FROM settings WHERE key='developer_wa_number'")
+        dev_wa_row = c.fetchone()
+        c.execute("SELECT value FROM settings WHERE key='company_contact'")
+        contact_row = c.fetchone()
+        
+    dev_wa_number = dev_wa_row['value'] if dev_wa_row and dev_wa_row['value'] else (contact_row['value'] if contact_row else '')
+    dev_wa_number = re.sub(r'\D', '', dev_wa_number)
+    wa_url = os.getenv('WA_GATEWAY_URL', 'http://127.0.0.1:8001').rstrip('/')
+    internal_key = os.getenv('INTERNAL_API_KEY', '').strip()
+    
+    if dev_wa_number:
+        try:
+            import requests
+            text = f"🚨 *Tiket Baru #{ticket_id}*\n*Judul:* {title}\n*Pelapor:* {reporter}\n*Prioritas:* {priority}\n\n*Deskripsi:*\n_{description}_\n\n🔗 _Buka Dashboard untuk melihat detail_"
+            res = requests.post(
+                f'{wa_url}/send-message',
+                json={'to': dev_wa_number, 'message': text},
+                headers={'X-Internal-Key': internal_key},
+                timeout=5
+            )
+            if not res.ok:
+                current_app.logger.warning(f"WA Gateway returned {res.status_code}: {res.text}")
+        except Exception as e:
+            current_app.logger.error(f"Failed to send WA message: {e}")
+
     current_app.logger.info(f'Developer ticket created #{ticket_id}: {title}')
     return jsonify({'success': True, 'ticket': dict(row)})
 
@@ -2548,4 +2574,54 @@ def update_developer_ticket(ticket_id):
         c.execute(f'UPDATE developer_tickets SET {", ".join(allowed)} WHERE id=?', params)
         row = c.execute('SELECT * FROM developer_tickets WHERE id=?', (ticket_id,)).fetchone()
     return jsonify({'success': True, 'ticket': dict(row)})
+@operations_bp.route('/api/developer-tickets/<int:ticket_id>/thread', methods=['GET'])
+@login_required
+def get_developer_ticket_thread(ticket_id):
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute('SELECT * FROM developer_ticket_threads WHERE ticket_id=? ORDER BY id ASC', (ticket_id,))
+        threads = [dict(row) for row in c.fetchall()]
+    return jsonify({'success': True, 'threads': threads})
 
+@operations_bp.route('/api/developer-tickets/<int:ticket_id>/thread', methods=['POST'])
+@login_required
+def post_developer_ticket_thread(ticket_id):
+    data = request.get_json(silent=True) or {}
+    message = str(data.get('message', '')).strip()
+    if not message:
+        return jsonify({'success': False, 'error': 'Pesan kosong'}), 400
+        
+    sender = str(data.get('sender', 'admin')).strip()
+    sender_name = str(data.get('sender_name', 'Admin')).strip()
+    
+    with get_db() as conn:
+        c = conn.cursor()
+        c.execute('INSERT INTO developer_ticket_threads (ticket_id, sender, sender_name, message) VALUES (?, ?, ?, ?)',
+                  (ticket_id, sender, sender_name, message))
+        
+        c.execute("SELECT value FROM settings WHERE key='developer_wa_number'")
+        dev_wa_row = c.fetchone()
+        c.execute("SELECT value FROM settings WHERE key='company_contact'")
+        contact_row = c.fetchone()
+        
+    dev_wa_number = dev_wa_row['value'] if dev_wa_row and dev_wa_row['value'] else (contact_row['value'] if contact_row else '')
+    dev_wa_number = re.sub(r'\D', '', dev_wa_number)
+    wa_url = os.getenv('WA_GATEWAY_URL', 'http://127.0.0.1:8001').rstrip('/')
+    internal_key = os.getenv('INTERNAL_API_KEY', '').strip()
+    
+    if dev_wa_number and sender == 'admin':
+        try:
+            import requests
+            text = f"💬 *Tiket #{ticket_id}*\nPesan baru dari {sender_name}:\n_{message}_\n\n🔗 _Buka Dashboard untuk membalas_"
+            res = requests.post(
+                f'{wa_url}/send-message',
+                json={'to': dev_wa_number, 'message': text},
+                headers={'X-Internal-Key': internal_key},
+                timeout=5
+            )
+            if not res.ok:
+                current_app.logger.warning(f"WA Gateway returned {res.status_code}: {res.text}")
+        except Exception as e:
+            current_app.logger.error(f"Failed to send WA message: {e}")
+
+    return jsonify({'success': True})

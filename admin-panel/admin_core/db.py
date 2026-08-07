@@ -197,8 +197,17 @@ def init_db():
             attachment_url TEXT DEFAULT '',
             developer_note TEXT DEFAULT '',
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )''')
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP)''')
+
+        c.execute('''CREATE TABLE IF NOT EXISTS developer_ticket_threads (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_id INTEGER NOT NULL,
+            sender TEXT NOT NULL,
+            sender_name TEXT NOT NULL,
+            message TEXT NOT NULL,
+            attachment_url TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(ticket_id) REFERENCES developer_tickets(id))''')
 
         c.execute('''CREATE TABLE IF NOT EXISTS leads (
             user_number TEXT PRIMARY KEY,
