@@ -44,9 +44,6 @@ services:
       WA_GATEWAY_PORT: "8001"
       ADMIN_URL: "http://admin-panel-docker:9101"
       AI_URL: "http://ai-service-docker:6001"
-    dns:
-      - 1.1.1.1
-      - 8.8.8.8
     volumes:
       - ./data:/app/data
       - ./data/auth_info_baileys:/app/auth_info_baileys
