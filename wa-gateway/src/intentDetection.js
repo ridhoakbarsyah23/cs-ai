@@ -1121,7 +1121,7 @@ async function localMultiTopicReplyWithFaqs(text, history = [], profile = {}, fa
 }
 
 function isTestimonialRequest(text) {
-  return /\b(testimoni|testimomi|testimonial|review|ulasan|bukti|hasil)\b/i.test(String(text || ""));
+  return /\b(testimoni|testimomi|testimonial|testi|review|ulasan|bukti|hasil)\b/i.test(String(text || ""));
 }
 
 function isProductPhotoRequest(text) {
