@@ -5,9 +5,10 @@
 var developerTicketSearchTimer = null;
 var developerSupportActiveTab = 'feature';
 var DEVELOPER_COMMUNITY_STORAGE_KEY = 'closingin-community-links';
+var currentDeveloperTickets = [];
 
 var DEVELOPER_REPORT_STATUSES = ['Open', 'In Progress', 'Need Info', 'Resolved', 'Closed'];
-var DEVELOPER_FEATURE_STATUSES = ['Submitted', 'Under Review', 'Roadmap', 'Planned', 'Building', 'Resolved', 'Rejected'];
+var DEVELOPER_FEATURE_STATUSES = ['Submitted', 'Under Review', 'Roadmap', 'Planned', 'Building', 'Need Info', 'Resolved', 'Rejected'];
 var DEVELOPER_ALL_STATUSES = ['Open', 'In Progress', 'Need Info', 'Resolved', 'Closed', 'Submitted', 'Under Review', 'Roadmap', 'Planned', 'Building', 'Rejected'];
 
 var DEVELOPER_SUPPORT_TABS = {
@@ -330,6 +331,7 @@ async function loadDeveloperTickets(){
     var data = await res.json();
     if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal memuat ticket');
     var items = Array.isArray(data.items) ? data.items : [];
+    currentDeveloperTickets = items;
     if (count) count.textContent = items.length + (developerSupportListMode() === 'feature' ? ' request fitur' : ' laporan');
     if (summary) {
       var s = data.summary || {};
@@ -437,6 +439,27 @@ async function openDeveloperTicketModal(id) {
   if (overlay) {
     document.getElementById('dev-modal-title').textContent = 'Tiket #' + id;
     document.getElementById('dev-thread-ticket-id').value = id;
+    
+    var ticket = currentDeveloperTickets.find(function(t) { return t.id == id; });
+    if (ticket) {
+      var isFeature = developerTicketKind(ticket) === 'feature_request';
+      var select = document.getElementById('dev-modal-status');
+      if (select) {
+        var options = [
+          { title: 'Menunggu Review', val: isFeature ? 'Submitted' : 'Open' },
+          { title: 'Dikerjakan', val: isFeature ? 'Building' : 'In Progress' },
+          { title: 'Butuh Info', val: 'Need Info' },
+          { title: 'Selesai', val: 'Resolved' }
+        ];
+        if (!options.find(function(o) { return o.val === ticket.status; })) {
+           options.push({ title: developerTicketDisplay(ticket.status, 'status'), val: ticket.status });
+        }
+        select.innerHTML = options.map(function(o) {
+          return '<option value="' + o.val + '"' + (o.val === ticket.status ? ' selected' : '') + '>' + escHtml(o.title) + '</option>';
+        }).join('');
+      }
+    }
+    
     overlay.classList.add('open');
     
     var container = document.getElementById('dev-thread-messages');
@@ -454,11 +477,18 @@ async function openDeveloperTicketModal(id) {
       }
       
       container.innerHTML = threads.map(function(t) {
-        var isDev = t.sender === 'developer';
-        return '<div class="dev-chat-bubble ' + (isDev ? 'dev' : 'admin') + '">'
-             + '<div class="dev-chat-meta">' + escHtml(t.sender_name) + ' • ' + escHtml(t.created_at || '') + '</div>'
-             + escHtml(t.message)
-             + '</div>';
+        if (t.type === 'log') {
+          return '<div class="dev-chat-log" style="text-align:center; margin:10px 0; font-size:0.85em; color:var(--text-muted);">'
+               + '<span style="background:var(--bg-card); padding:4px 10px; border-radius:12px; border:1px solid var(--border);">'
+               + '📝 ' + escHtml(t.details) + ' <small style="opacity:0.6; margin-left:4px;">' + escHtml(t.created_at || '') + '</small>'
+               + '</span></div>';
+        } else {
+          var isDev = t.sender === 'developer';
+          return '<div class="dev-chat-bubble ' + (isDev ? 'dev' : 'admin') + '">'
+               + '<div class="dev-chat-meta">' + escHtml(t.sender_name) + ' • ' + escHtml(t.created_at || '') + '</div>'
+               + escHtml(t.message)
+               + '</div>';
+        }
       }).join('');
       
       container.scrollTop = container.scrollHeight;
@@ -567,3 +597,23 @@ document.addEventListener('DOMContentLoaded', function(){
   setDeveloperSupportTab('feature');
   loadDeveloperCommunityLinks();
 });
+
+async function updateTicketStatusFromModal() {
+  var id = document.getElementById('dev-thread-ticket-id').value;
+  var status = document.getElementById('dev-modal-status').value;
+  if (!id) return;
+  try {
+    var res = await fetch('/api/developer-tickets/' + id, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({status: status})
+    });
+    var data = await res.json().catch(function(){ return {}; });
+    if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal menyimpan status ticket');
+    toast('Status diperbarui');
+    loadDeveloperTickets();
+    openDeveloperTicketModal(id);
+  } catch (err) {
+    toast(err.message || 'Gagal menyimpan status ticket', 'var(--red)');
+  }
+}

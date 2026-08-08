@@ -2317,7 +2317,7 @@ DEVELOPER_TICKET_TYPES = {'feature_request', 'developer_report'}
 DEVELOPER_TICKET_PRIORITIES = {'Low', 'Normal', 'High', 'Urgent'}
 DEVELOPER_REPORT_SEVERITIES = {'Low', 'Medium', 'High', 'Critical'}
 DEVELOPER_TICKET_STATUSES = {'Open', 'In Progress', 'Need Info', 'Resolved', 'Closed', 'Submitted', 'Under Review', 'Roadmap', 'Planned', 'Building', 'Rejected'}
-DEVELOPER_FEATURE_STATUSES = {'Submitted', 'Under Review', 'Roadmap', 'Planned', 'Building', 'Resolved', 'Rejected'}
+DEVELOPER_FEATURE_STATUSES = {'Submitted', 'Under Review', 'Roadmap', 'Planned', 'Building', 'Need Info', 'Resolved', 'Rejected'}
 DEVELOPER_COMMUNITY_LINK_KEY = 'developer_community_links'
 DEVELOPER_COMMUNITY_LINK_FIELDS = {'group', 'guide', 'developer'}
 
@@ -2497,12 +2497,14 @@ def create_developer_ticket():
         ticket_id = c.lastrowid
         row = c.execute('SELECT * FROM developer_tickets WHERE id=?', (ticket_id,)).fetchone()
         
-        c.execute("SELECT value FROM settings WHERE key='developer_wa_number'")
-        dev_wa_row = c.fetchone()
-        c.execute("SELECT value FROM settings WHERE key='company_contact'")
-        contact_row = c.fetchone()
+        dev_links = _get_developer_community_links(c)
+        dev_wa_number = dev_links.get('developer', '')
+        if not dev_wa_number:
+            c.execute("SELECT value FROM settings WHERE key='company_contact'")
+            contact_row = c.fetchone()
+            dev_wa_number = contact_row['value'] if contact_row else ''
         
-    dev_wa_number = dev_wa_row['value'] if dev_wa_row and dev_wa_row['value'] else (contact_row['value'] if contact_row else '')
+    dev_wa_number = re.sub(r'\D', '', dev_wa_number)
     dev_wa_number = re.sub(r'\D', '', dev_wa_number)
     wa_url = os.getenv('WA_GATEWAY_URL', 'http://127.0.0.1:8001').rstrip('/')
     internal_key = os.getenv('INTERNAL_API_KEY', '').strip()
@@ -2532,28 +2534,43 @@ def update_developer_ticket(ticket_id):
     data = request.get_json(silent=True) or {}
     allowed = []
     params = []
+    log_entries = []
 
     if 'status' in data:
         status = _clean_ticket_text(data.get('status'), 30)
         if status not in DEVELOPER_TICKET_STATUSES:
             return jsonify({'success': False, 'error': 'Status laporan tidak valid'}), 400
         with get_db() as conn:
-            existing_ticket = conn.execute('SELECT category, ticket_type FROM developer_tickets WHERE id=?', (ticket_id,)).fetchone()
+            existing_ticket = conn.execute('SELECT title, category, ticket_type, status FROM developer_tickets WHERE id=?', (ticket_id,)).fetchone()
         if not existing_ticket:
             return jsonify({'success': False, 'error': 'Laporan tidak ditemukan'}), 404
+        
+        old_status = existing_ticket['status']
+        if status != old_status:
+            allowed.append('status=?')
+            params.append(status)
+            log_entries.append(('Status Update', f'Status diubah dari "{old_status}" menjadi "{status}"'))
+            
         existing_type = existing_ticket['ticket_type'] or _developer_ticket_type_from_category(existing_ticket['category'])
         if existing_type == 'feature_request' and status not in DEVELOPER_FEATURE_STATUSES:
             return jsonify({'success': False, 'error': 'Status request fitur tidak valid'}), 400
         if existing_type != 'feature_request' and status in (DEVELOPER_FEATURE_STATUSES - {'Resolved'}):
             return jsonify({'success': False, 'error': 'Status ini hanya untuk request fitur'}), 400
-        allowed.append('status=?')
-        params.append(status)
+            
     if 'priority' in data:
         priority = _clean_ticket_text(data.get('priority'), 20)
         if priority not in DEVELOPER_TICKET_PRIORITIES:
             return jsonify({'success': False, 'error': 'Prioritas laporan tidak valid'}), 400
-        allowed.append('priority=?')
-        params.append(priority)
+            
+        if 'existing_ticket' not in locals() or not existing_ticket:
+            with get_db() as conn:
+                existing_ticket = conn.execute('SELECT title, priority FROM developer_tickets WHERE id=?', (ticket_id,)).fetchone()
+                
+        old_priority = existing_ticket['priority'] if existing_ticket else ''
+        if priority != old_priority:
+            allowed.append('priority=?')
+            params.append(priority)
+            log_entries.append(('Priority Update', f'Prioritas diubah dari "{old_priority}" menjadi "{priority}"'))
     if 'developer_note' in data:
         allowed.append('developer_note=?')
         params.append(str(data.get('developer_note') or '').strip()[:4000])
@@ -2572,7 +2589,48 @@ def update_developer_ticket(ticket_id):
         if not existing:
             return jsonify({'success': False, 'error': 'Laporan tidak ditemukan'}), 404
         c.execute(f'UPDATE developer_tickets SET {", ".join(allowed)} WHERE id=?', params)
+        
+        for action, details in log_entries:
+            c.execute('INSERT INTO developer_ticket_logs (ticket_id, action, details) VALUES (?, ?, ?)', (ticket_id, action, details))
+            
         row = c.execute('SELECT * FROM developer_tickets WHERE id=?', (ticket_id,)).fetchone()
+        
+        # WhatsApp Notification for specific updates
+        if log_entries:
+            dev_links = _get_developer_community_links(c)
+            dev_wa_number = dev_links.get('developer', '')
+            if not dev_wa_number:
+                c.execute("SELECT value FROM settings WHERE key='company_contact'")
+                contact_row = c.fetchone()
+                dev_wa_number = contact_row['value'] if contact_row else ''
+            
+            dev_wa_number = re.sub(r'\D', '', dev_wa_number)
+            dev_wa_number = re.sub(r'\D', '', dev_wa_number)
+            
+            wa_url = os.getenv('WA_GATEWAY_URL', 'http://127.0.0.1:8001').rstrip('/')
+            internal_key = os.getenv('INTERNAL_API_KEY', '').strip()
+            
+            if dev_wa_number:
+                updates_text = "\\n".join([f"- {detail}" for _, detail in log_entries])
+                # Only notify if there's a status change or it was set to Urgent
+                should_notify = any(act == 'Status Update' for act, _ in log_entries) or ('priority' in data and data.get('priority') == 'Urgent')
+                
+                if should_notify:
+                    title = existing_ticket['title'] if 'existing_ticket' in locals() and existing_ticket else f'Tiket #{ticket_id}'
+                    try:
+                        import requests
+                        text = f"🔄 *Update Tiket #{ticket_id}*\n*Judul:* {title}\n\n*Perubahan:*\n{updates_text}\n\n🔗 _Buka Dashboard untuk melihat detail_"
+                        res = requests.post(
+                            f'{wa_url}/send-message',
+                            json={'to': dev_wa_number, 'message': text},
+                            headers={'X-Internal-Key': internal_key},
+                            timeout=5
+                        )
+                        if not res.ok:
+                            current_app.logger.warning(f"WA Gateway returned {res.status_code}: {res.text}")
+                    except Exception as e:
+                        current_app.logger.error(f"Failed to send WA message on update: {e}")
+
     return jsonify({'success': True, 'ticket': dict(row)})
 @operations_bp.route('/api/developer-tickets/<int:ticket_id>/thread', methods=['GET'])
 @login_required
@@ -2581,7 +2639,25 @@ def get_developer_ticket_thread(ticket_id):
         c = conn.cursor()
         c.execute('SELECT * FROM developer_ticket_threads WHERE ticket_id=? ORDER BY id ASC', (ticket_id,))
         threads = [dict(row) for row in c.fetchall()]
-    return jsonify({'success': True, 'threads': threads})
+        
+        try:
+            c.execute('SELECT * FROM developer_ticket_logs WHERE ticket_id=? ORDER BY id ASC', (ticket_id,))
+            logs = [dict(row) for row in c.fetchall()]
+        except Exception:
+            logs = []
+            
+    # Combine and sort both threads and logs
+    combined = []
+    for t in threads:
+        t['type'] = 'message'
+        combined.append(t)
+    for l in logs:
+        l['type'] = 'log'
+        combined.append(l)
+        
+    combined.sort(key=lambda x: x.get('created_at', ''))
+            
+    return jsonify({'success': True, 'threads': combined})
 
 @operations_bp.route('/api/developer-tickets/<int:ticket_id>/thread', methods=['POST'])
 @login_required
@@ -2599,12 +2675,14 @@ def post_developer_ticket_thread(ticket_id):
         c.execute('INSERT INTO developer_ticket_threads (ticket_id, sender, sender_name, message) VALUES (?, ?, ?, ?)',
                   (ticket_id, sender, sender_name, message))
         
-        c.execute("SELECT value FROM settings WHERE key='developer_wa_number'")
-        dev_wa_row = c.fetchone()
-        c.execute("SELECT value FROM settings WHERE key='company_contact'")
-        contact_row = c.fetchone()
+        dev_links = _get_developer_community_links(c)
+        dev_wa_number = dev_links.get('developer', '')
+        if not dev_wa_number:
+            c.execute("SELECT value FROM settings WHERE key='company_contact'")
+            contact_row = c.fetchone()
+            dev_wa_number = contact_row['value'] if contact_row else ''
         
-    dev_wa_number = dev_wa_row['value'] if dev_wa_row and dev_wa_row['value'] else (contact_row['value'] if contact_row else '')
+    dev_wa_number = re.sub(r'\D', '', dev_wa_number)
     dev_wa_number = re.sub(r'\D', '', dev_wa_number)
     wa_url = os.getenv('WA_GATEWAY_URL', 'http://127.0.0.1:8001').rstrip('/')
     internal_key = os.getenv('INTERNAL_API_KEY', '').strip()

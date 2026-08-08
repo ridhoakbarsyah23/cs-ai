@@ -214,9 +214,13 @@
           <!-- Modal Interaktif (Thread) -->
           <div class="dev-modal-overlay" id="dev-ticket-modal">
             <div class="dev-modal-content">
-              <div class="dev-modal-header">
+              <div class="dev-modal-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                 <h3 id="dev-modal-title" style="margin:0">Tiket</h3>
-                <button class="dev-modal-close" onclick="closeDeveloperTicketModal()">×</button>
+                <div style="display:flex; gap:10px; align-items:center;">
+                  <select class="input input-sm" id="dev-modal-status" onchange="updateTicketStatusFromModal()">
+                  </select>
+                  <button class="dev-modal-close" onclick="closeDeveloperTicketModal()">×</button>
+                </div>
               </div>
               
               <div class="dev-thread-area" id="dev-thread-messages">

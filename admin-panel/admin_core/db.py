@@ -209,6 +209,15 @@ def init_db():
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(ticket_id) REFERENCES developer_tickets(id))''')
 
+        c.execute('''CREATE TABLE IF NOT EXISTS developer_ticket_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_id INTEGER NOT NULL,
+            action TEXT NOT NULL,
+            actor TEXT DEFAULT 'System',
+            details TEXT DEFAULT '',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(ticket_id) REFERENCES developer_tickets(id))''')
+
         c.execute('''CREATE TABLE IF NOT EXISTS leads (
             user_number TEXT PRIMARY KEY,
             status TEXT DEFAULT '',
