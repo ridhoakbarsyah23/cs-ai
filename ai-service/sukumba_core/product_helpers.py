@@ -48,12 +48,13 @@ def is_testimonial_request(raw_text):
     lower = normalize_text(raw_text)
     if not lower:
         return False
-    if re.search(r'\b(kasih|beri|memberi|ngasih|kirim|mengirim|isi|tulis)\s+(review|ulasan|testimoni|testimonial)\b', lower):
+    if re.search(r'\b(kasih|beri|memberi|ngasih|kirim|mengirim|isi|tulis)\s+(review|ulasan|testimoni|testimonial|testi)\b', lower):
         return False
     return bool(re.search(
-        r'\b(mau|minta|lihat|liat|ada|punya|boleh|kirim|share|tunjukin|tampilkan|info)\b.{0,30}\b(testimoni|testimonial|review(?:nya)?|ulasan|bukti|hasil)\b|'
-        r'\b(testimoni|testimonial|review(?:nya)?|ulasan)\b.{0,30}\b(dong|kak|ada|nya|produk|customer|pelanggan)\b|'
-        r'\b(bukti|hasil)\b.{0,30}\b(pemakaian|customer|pelanggan|produk|sukumba)\b',
+        r'\b(mau|minta|lihat|liat|ada|punya|boleh|kirim|share|tunjukin|tampilkan|info)\b.{0,30}\b(testimoni|testimonial|testi|review(?:nya)?|ulasan|bukti|hasil)\b|'
+        r'\b(testimoni|testimonial|testi|review(?:nya)?|ulasan)\b.{0,30}\b(dong|kak|ada|nya|produk|customer|pelanggan)\b|'
+        r'\b(bukti|hasil)\b.{0,30}\b(pemakaian|customer|pelanggan|produk|sukumba)\b|'
+        r'\b(testimoni|testimonial|testi)\b',
         lower
     ))
 
