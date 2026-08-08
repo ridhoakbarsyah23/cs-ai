@@ -107,7 +107,7 @@ function normalizeRegionName(value) {
 async function loadShippingRegions() {
   if (shippingRegions.length) return shippingRegions;
   if (!shippingRegionsPromise) {
-    shippingRegionsPromise = fetch("/static/data/regions-id.json", { cache: "force-cache" })
+    shippingRegionsPromise = fetch("/static/data/regions-id.json", { cache: "no-cache" })
       .then(function (res) {
         if (!res.ok) throw new Error("Gagal memuat data wilayah");
         return res.json();
