@@ -31,6 +31,7 @@ from sukumba_core import deterministic_replies
 from sukumba_core import order_helpers
 from sukumba_core import product_helpers
 from sukumba_core import state_helpers
+from sukumba_core import templates as fallback_templates
 from sukumba_core.patterns import (
     CONSULT_QUESTION_IDS,
     CONSULTATION_PATTERNS,
@@ -361,13 +362,16 @@ def is_short_product_request(raw_text):
 
 def is_short_purchase_request(raw_text):
     lower = compact_user_text(raw_text)
+    lower = re.sub(r"\b(kak|kakak|min|admin|cs|ya|yah|dong|nih|sih)\b", " ", lower)
+    lower = re.sub(r"\s+", " ", lower).strip()
     return lower in {
-        'pesan', 'pesen', 'order', 'beli',
-        'mau pesan', 'mau pesen', 'mau order', 'mau beli',
-        'langsung beli', 'langsung pesan', 'langsung pesen', 'langsung order',
-        'lanjut pesan', 'lanjut pesen', 'lanjut order', 'gas', 'gas beli',
-        'coba', 'mau coba', 'boleh coba'
+        "pesan", "pesen", "order", "beli",
+        "mau pesan", "mau pesen", "mau order", "mau beli",
+        "langsung beli", "langsung pesan", "langsung pesen", "langsung order",
+        "lanjut pesan", "lanjut pesen", "lanjut order", "gas", "gas beli",
+        "coba", "mau coba", "boleh coba"
     }
+
 
 def detect_package_choice(raw_text):
     package, _ = order_helpers.detect_package_choice(raw_text)
@@ -542,8 +546,10 @@ def package_choice_reply(raw_text, default_payment=''):
             + order_helpers._prefill_order_form(template_order_form("Boleh lengkapi form order berikut ya, Kak."), package, "TRF")
         )
 
-    return template_order_form(
-        f"Siap Kak, {package} CS Syifa catat. Untuk {package} harganya {price}. Boleh lengkapi data order berikut ya."
+    return order_helpers._prefill_order_form(
+        template_order_form(f"Siap Kak, {package} CS Syifa catat. Untuk {package} harganya {price}. Boleh lengkapi data order berikut ya. Di bagian pembayaran tinggal isi COD atau TRF."),
+        package,
+        "",
     )
 
 def triage_choice_reply():
@@ -570,6 +576,8 @@ template_service = TemplateService(dynamic_templates)
 # ai_service_v2.py is gradually moved into sukumba_core.
 get_dynamic_template = template_service.dynamic
 template_greeting_syifa = template_service.greeting_syifa
+def template_promo_order_form(raw_text=""):
+    return fallback_templates.promo_greeting_form(raw_text)
 template_ask_complaint_general = template_service.ask_complaint_general
 template_known_general_complaint = template_service.known_general_complaint
 template_ask_complaint_male_vitality = template_service.ask_complaint_male_vitality
@@ -880,7 +888,7 @@ def deterministic_order_reply(raw_text, profile=None, history=None):
         template_order_form,
         profile,
         history,
-        order_interest_renderer=template_greeting_syifa,
+        order_interest_renderer=template_promo_order_form,
     )
 
 def deterministic_product_reply(raw_text, profile=None, history=None):
@@ -946,6 +954,17 @@ def _product_quantity_signal(product):
     return ''
 
 
+def _format_rupiah_label(value):
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if re.search(r"\brp\b", text, re.IGNORECASE):
+        return re.sub(r"\brp\b", "Rp", text, flags=re.IGNORECASE)
+    if re.search(r"\d", text):
+        return "Rp " + text
+    return text
+
+
 def _dynamic_price_lines():
     headers = {'X-Internal-Key': INTERNAL_API_KEY} if INTERNAL_API_KEY else {}
     try:
@@ -959,10 +978,11 @@ def _dynamic_price_lines():
             products = sorted(products, key=lambda p: (_product_quantity_signal(p) or '9', str(p.get('name', '')).lower()))
             lines = ['Harga promo Sukumba:']
             for product in products:
-                name = str(product.get('name') or 'Sukumba').strip()
-                price = str(product.get('price') or '').strip()
+                quantity = _product_quantity_signal(product)
+                name = f'{quantity} box' if quantity else str(product.get('name') or 'Sukumba').strip()
+                price = _format_rupiah_label(product.get('price'))
                 if price:
-                    lines.append(f"{name}: {price}")
+                    lines.append(f'{name} {price}')
             if len(lines) > 1:
                 return '\n'.join(lines)
     except Exception as exc:
@@ -1052,9 +1072,9 @@ def _dashboard_package_item(quantity):
             products = [p for p in products if isinstance(p, dict) and catalog_service.is_sukumba_product(p)]
             for product in products:
                 if _product_quantity_signal(product) == wanted and product.get('price'):
-                    return product.get('name') or f'SUKUMBA {wanted} box', product.get('price')
+                    return f'SUKUMBA {wanted} box', _format_rupiah_label(product.get('price'))
             if wanted == '1' and len(products) == 1 and products[0].get('price'):
-                return products[0].get('name') or 'SUKUMBA 1 box', products[0].get('price')
+                return 'SUKUMBA 1 box', _format_rupiah_label(products[0].get('price'))
     except Exception as exc:
         logger.warning(f"Cannot fetch dashboard package price: {exc}")
     return f'SUKUMBA {wanted} box', 'Rp 159.000' if wanted == '2' else 'Rp 99.000'

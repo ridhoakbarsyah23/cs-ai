@@ -55,7 +55,7 @@ def greeting_label_for_message(raw_text):
     lower = html.unescape(str(raw_text or '')).lower().strip()
     if re.search(r'assalamu?alaikum|assalamualaikum', lower):
         return 'Salam'
-    if lower in {'p', 'p.', 'p!', 'p?'}:
+    if lower in {'p', 'p.', 'p!', 'p?', 'min', 'admin', 'cs'}:
         return 'Halo'
     if re.search(r'\b(selamat\s+)?pagi\b|semangat\s+pagi', lower):
         return 'Pagi'

@@ -296,8 +296,8 @@ def _pain_package_recommendation(context):
         )
     if area in {'sendi', 'otot'}:
         return (
-            f"Kalau lebih terasa di {area}{timing_text} dan tidak ada tanda berat, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa, dan support pemulihan badan.\n\n"
-            "Untuk awal saya sarankan 1 box dulu. Kalau keluhan sering kambuh atau sudah beberapa minggu, 2 box promo lebih pas untuk pemakaian lanjutan. Mau mulai 1 box atau 2 box promo?"
+            f"Kalau keluhan pegal/linu lebih terasa di {area}{timing_text} dan tidak ada tanda berat, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa, dan support pemulihan badan.\n\n"
+            "Sukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. Untuk awal saya sarankan 1 box dulu. Kalau keluhan sering kambuh atau sudah beberapa minggu, 2 box promo lebih pas untuk pemakaian lanjutan. Mau mulai 1 box atau 2 box promo?"
         )
     return (
         "Kalau dari keluhan pegal/linu tadi dan tidak ada tanda berat, saya sarankan mulai dari 1 box dulu, Kak, untuk coba rutin sambil lihat respons badan.\n\n"

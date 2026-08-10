@@ -430,7 +430,10 @@ def _format_order_confirmation(order, shipping_quote_fn=None):
         quote_result = shipping_quote_fn(order)
         if quote_result and quote_result.get('total_label'):
             payment_display = _display_payment(order.get('payment'))
-            total_block = f"💰 **Total (Termasuk Ongkir)**\n{quote_result.get('total_label')} ({payment_display})\n"
+            total_block = (
+                f"💰 **Total** (Termasuk Ongkir)\n{quote_result.get('total_label')} ({payment_display})\n"
+                "*(Dihitung setelah alamat dikonfirmasi)*\n"
+            )
 
     reply = (
         "Terima kasih Kak, berikut kami rangkum data pesanan Kakak.\n\n"
@@ -487,26 +490,31 @@ Teks Pesanan:
 
 def parse_order_confirmation(raw_text, detect_package_choice_fn, call_llm_fn=None):
     text = str(raw_text or '')
-    fields = {}
-    if call_llm_fn:
-        fields = llm_parse_order(text, call_llm_fn)
-    
-    if not fields:
-        fields = _structured_fields(text)
-        free_text_fields = _free_text_order_fields(text)
-        for key, value in free_text_fields.items():
-            if key == 'address' and fields.get('address'):
-                dirty_address = re.search(
-                    r'\b(1|2|satu|dua)\s*(?:box|bok|paket)\b|\b(cod|tf|trf|transfer|bayar\s+di\s+tempat)\b',
-                    fields.get('address', ''),
-                    re.IGNORECASE,
-                )
-                if dirty_address:
-                    fields[key] = value
-                continue
-            fields.setdefault(key, value)
+    fields = _structured_fields(text)
+    free_text_fields = _free_text_order_fields(text)
+    for key, value in free_text_fields.items():
+        if key == 'address' and fields.get('address'):
+            dirty_address = re.search(
+                r'\b(1|2|satu|dua)\s*(?:box|bok|paket)\b|\b(cod|tf|trf|transfer|bayar\s+di\s+tempat)\b',
+                fields.get('address', ''),
+                re.IGNORECASE,
+            )
+            if dirty_address:
+                fields[key] = value
+            continue
+        fields.setdefault(key, value)
 
     package, package_price = detect_package_choice_fn(text)
+    local_has_phone = bool(_field_value(text, ['no hp', 'nomor hp', 'hp', 'wa', 'no wa', 'nomor wa', 'telepon', 'telp']) or re.search(r'\b(?:62|0)\d{9,14}\b', text))
+    local_has_payment = bool(fields.get('payment') or _field_value(text, ['pembayaran', 'tf/cod', 'cod/tf', 'metode pembayaran']) or re.search(r'\b(cod|tf|trf|transfer|bayar\s+di\s+tempat)\b', text, re.IGNORECASE))
+    local_has_core = bool(fields.get('address') and (fields.get('name') or local_has_phone) and (package or local_has_payment))
+    if call_llm_fn and not local_has_core:
+        llm_fields = llm_parse_order(text, call_llm_fn)
+        if isinstance(llm_fields, dict):
+            for key, value in llm_fields.items():
+                if value and not fields.get(key):
+                    fields[key] = value
+
     name = fields.get('name') or _field_value(text, ['nama', 'nama penerima', 'penerima'])
     phone = fields.get('phone') or _field_value(text, ['no hp', 'nomor hp', 'hp', 'wa', 'no wa', 'nomor wa', 'telepon', 'telp'])
     payment = fields.get('payment') or _field_value(text, ['pembayaran', 'tf/cod', 'cod/tf', 'metode pembayaran'])
