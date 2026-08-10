@@ -1094,6 +1094,36 @@ class ConsultationRoutingRegressionTest(unittest.TestCase):
         self.assertNotIn("Sukumba bisa dibantu sebagai support", content)
         self.assertNotIn("1 box", content)
 
+    def test_multiple_severe_pain_red_flags_answer_contextually_without_reasking(self):
+        payload = self.ask(
+            "Ada bengkak besar, kesemutan/kebas, nyeri tajam, sampai susah jalan dan duduk kak",
+            history=[
+                {"role": "user", "content": "Pegal linu di betis sudah 2 minggu"},
+                {"role": "assistant", "content": "Baik Kak, berarti pegal/linu di betis sudah sekitar 2 minggu dan biasanya terasa setelah jalan jauh ya. Saat keluhannya muncul, ada bengkak, kesemutan/kebas, nyeri tajam, atau sampai mengganggu jalan/duduk tidak Kak?"},
+            ],
+            profile={
+                "active_flow": "consultation",
+                "conversation_mode": "consultation",
+                "consultation_topic": "general_stamina",
+                "complaint": "pegal/linu di betis",
+                "duration": "2 minggu",
+                "last_question_id": "ask_pain_detail",
+                "pending_slot": "pain_detail",
+            },
+        )
+        content = payload["choices"][0]["message"]["content"]
+        lower = content.lower()
+
+        self.assertIn("di betis", content)
+        self.assertIn("bengkak", lower)
+        self.assertIn("kesemutan/kebas", lower)
+        self.assertIn("nyeri tajam", lower)
+        self.assertIn("mengganggu jalan/duduk", lower)
+        self.assertIn("tenaga medis", lower)
+        self.assertNotIn("ada bengkak", lower.split("ya.", 1)[-1])
+        self.assertNotIn("sukumba bisa dibantu sebagai support", lower)
+        self.assertNotIn("1 box", lower)
+
     def test_pain_morning_pattern_answer_stays_contextual(self):
         payload = self.ask(
             "pas bangun tidur kak",

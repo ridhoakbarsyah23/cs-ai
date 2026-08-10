@@ -698,14 +698,16 @@ def _compose_dynamic_pain_reply(raw_text, profile=None, history=None):
 
 
 
+_PAIN_MOBILITY_TARGET_RE = r'(?:jalan|berjalan|duduk|berdiri)(?:\s*(?:/|dan|atau|ataupun|atau\s+pun)\s*(?:jalan|berjalan|duduk|berdiri))?'
+
 def _pain_red_flag_signals(lower):
     has_swelling = bool(re.search(r'\bbengkak|membengkak|benjol\b', lower))
     has_tingling = bool(re.search(r'\bkesemutan|kebas|baal|mati\s+rasa\b', lower))
     has_sharp_pain = bool(re.search(r'\bnyeri\s+tajam|sakit\s+tajam|menusuk|nyeri\s+berat|sakit\s+berat|sakit\s+banget|nyeri\s+banget\b', lower))
     has_mobility_issue = bool(re.search(
-        r'\b(sulit|susah|tidak\s+bisa|nggak\s+bisa|ngga\s+bisa|gak\s+bisa|ga\s+bisa)\s+(jalan|berjalan|duduk|berdiri)\b|'
-        r'\b(mengganggu|ganggu)\s+(jalan|berjalan|duduk|berdiri)\b',
-        lower
+        rf'\b(?:sulit|susah|tidak\s+bisa|nggak\s+bisa|ngga\s+bisa|gak\s+bisa|ga\s+bisa)\s+{_PAIN_MOBILITY_TARGET_RE}\b|'
+        rf'\b(?:mengganggu|ganggu)\s+{_PAIN_MOBILITY_TARGET_RE}\b',
+        lower,
     ))
     has_redness_heat = bool(re.search(r'\bkemerahan|merah|panas\b', lower))
     return {
@@ -875,10 +877,10 @@ def pain_detail_followup_reply(raw_text, profile=None, history=None):
         or red_flag_list_negated
     )
     no_mobility_issue = bool(re.search(
-        r'\b(tidak|tdk|gak|ga|nggak|ngga|tak)\s+(?:sampai\s+)?(sulit|susah|terganggu|ganggu)\s+(jalan|berjalan|duduk|berdiri)|'
-        r'\b(tidak|tdk|gak|ga|nggak|ngga|tak)\s+(?:sampai\s+)?mengganggu\s+(jalan|berjalan|duduk|berdiri)',
+        rf'\b(?:tidak|tdk|gak|ga|nggak|ngga|tak)\s+(?:sampai\s+)?(?:sulit|susah|terganggu|ganggu)\s+{_PAIN_MOBILITY_TARGET_RE}|'
+        rf'\b(?:tidak|tdk|gak|ga|nggak|ngga|tak)\s+(?:sampai\s+)?mengganggu\s+{_PAIN_MOBILITY_TARGET_RE}',
         lower,
-    ) or re.search(r'\b(sulit|susah|mengganggu|ganggu)\s+(jalan|berjalan|duduk|berdiri)\b', negative_tail))
+    ) or re.search(rf'\b(?:sulit|susah|mengganggu|ganggu)\s+{_PAIN_MOBILITY_TARGET_RE}\b', negative_tail))
     if asked_red_flag_detail and (generic_negative or mild_negative):
         no_swelling = True
         no_tingling = True

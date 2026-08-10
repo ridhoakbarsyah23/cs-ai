@@ -14,6 +14,7 @@ PAIN_FLOW_STAGES = (
     'collect_duration',
     'collect_trigger',
     'screen_red_flags',
+    'red_flag_monitoring',
     'product_recommendation',
     'package_choice',
     'order_form',
@@ -126,6 +127,9 @@ def pain_consult_next_step(profile=None, raw_text=''):
         return 'collect_trigger', 'pemicu atau waktu keluhan muncul'
     if not pain_red_flag_answered(profile, raw_text):
         return 'screen_red_flags', 'bengkak, kesemutan/kebas, nyeri tajam, atau gangguan jalan/duduk'
+    red_flag_reply = consultation_replies.pain_detail_followup_reply(raw_text, profile, [])
+    if red_flag_reply and 'tenaga medis' in red_flag_reply.lower():
+        return 'red_flag_monitoring', 'pantau red flag dan periksa ke tenaga medis'
     return 'product_recommendation', 'rekomendasi produk dan pilihan paket'
 
 
