@@ -8,6 +8,8 @@
   <title>Login Admin - Closingin AI by MJO Labs</title>
 
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='uploads/LOGO-CLOSINGIN-AI.png') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}?v={{ static_version }}">
 </head>
 
@@ -24,8 +26,7 @@
     <div class="login-wrap">
       <div class="brand">
         <div class="brand-mark">
-          <img src="{{ url_for('static', filename='uploads/closinginai-black.png') }}"
-            alt="Closingin AI by MJO Labs">
+          <img src="{{ url_for('static', filename='uploads/closinginai-black.png') }}" alt="Closingin AI by MJO Labs">
         </div>
       </div>
 
@@ -50,11 +51,8 @@
         </div>
         <div class="card-heading">
           <h2>
-            Login Admin
+            Masuk ke Closingin AI
           </h2>
-          <p>
-            Masuk dengan akses admin yang sudah terdaftar.
-          </p>
         </div>
 
         {% if error %}
@@ -86,7 +84,7 @@
               </div>
 
               <input id="password" type="password" name="password" required autocomplete="current-password"
-                placeholder="Masukkan password admin" />
+                placeholder="Password admin" />
 
               <button type="button" id="togglePassword" class="icon-button" aria-label="Tampilkan password">
                 <svg id="eyeOpen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
@@ -104,10 +102,6 @@
                 </svg>
               </button>
             </div>
-
-            <p class="field-help">
-              Sesi aman untuk operasional tim CS.
-            </p>
           </div>
 
           <button type="submit" id="loginButton" class="submit-button">
@@ -118,13 +112,13 @@
               <path class="spinner-fill" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"></path>
             </svg>
 
-            <span id="loginButtonText">Masuk ke Dashboard</span>
+            <span id="loginButtonText">Masuk Dashboard</span>
           </button>
         </form>
 
         <div class="admin-note">
           <p>
-            Akses terbatas untuk tim operasional.
+            Akses terbatas untuk tim CS.
           </p>
         </div>
       </section>

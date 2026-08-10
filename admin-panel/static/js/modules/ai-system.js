@@ -1112,9 +1112,9 @@ async function loadHumanHandoffs(silent) {
       var hasNew = !!handoffUnreadTickets[id];
       var latestPreview = item.latest_message_preview || item.reason || "-";
       return '<button type="button" class="human-handoff-item' + (isActive ? ' active' : '') + (hasNew ? ' has-new' : '') + '" data-ticket-id="' + escHtml(id) + '" onclick="selectHumanHandoff(' + item.id + ')">'
-        + '<div><strong>' + escHtml(item.user_number || '-') + '</strong><span>' + escHtml(item.latest_message_time || item.updated_at || item.created_at || '-') + '</span></div>'
+        + '<div class="handoff-ticket-head"><div class="handoff-ticket-main"><strong>' + escHtml(item.user_number || '-') + '</strong><span>' + escHtml(item.latest_message_time || item.updated_at || item.created_at || '-') + '</span></div><span class="handoff-ticket-status">' + escHtml(handoffStatusLabel(item.status)) + '</span></div>'
         + '<p>' + escHtml(latestPreview) + '</p>'
-        + '<div class="handoff-item-meta"><span class="handoff-priority priority-' + escHtml(item.priority || 'medium') + '">' + escHtml(handoffPriorityLabel(item.priority)) + '</span><span>' + escHtml(handoffStatusLabel(item.status)) + '</span>' + (hasNew ? '<span class="handoff-new-badge">Baru</span>' : '') + '</div>'
+        + '<div class="handoff-item-meta"><span class="handoff-priority priority-' + escHtml(item.priority || 'medium') + '">' + escHtml(handoffPriorityLabel(item.priority)) + '</span>' + (hasNew ? '<span class="handoff-new-badge">Baru</span>' : '') + '</div>'
         + '</button>';
     }).join("");
   } catch (error) {
@@ -1129,7 +1129,7 @@ function selectHumanHandoff(ticketId) {
   selectedHandoffId = String(item.id || "");
   delete handoffUnreadTickets[selectedHandoffId];
   selectedHandoffStatusValue = item.status || "open";
-  setHandoffText("handoff-detail-title", "Ticket #" + item.id + " - " + (item.user_number || "Unknown"));
+  setHandoffText("handoff-detail-title", "Ticket #" + item.id);
   setHandoffText("handoff-ticket-id", item.id);
   setHandoffText("handoff-log-id", item.log_id || "-");
   setHandoffText("handoff-user-number", item.user_number || "-");
@@ -1437,9 +1437,9 @@ async function loadHumanChatTickets(silent) {
       var isActive = !!(selectedHumanChatTicket && id === String(selectedHumanChatTicket.id || ""));
       var hasNew = !!humanChatUnreadTickets[id];
       return '<button type="button" class="human-chat-ticket-item' + (isActive ? ' active' : '') + (hasNew ? ' has-new' : '') + '" data-ticket-id="' + escHtml(id) + '" onclick="selectHumanChatTicket(' + item.id + ')">'
-        + '<div><strong>' + escHtml(item.user_number || '-') + '</strong><span>' + escHtml(item.latest_message_time || item.owner || 'CS Team') + '</span></div>'
+        + '<div class="human-chat-ticket-head"><div class="human-chat-ticket-main"><strong>' + escHtml(item.user_number || '-') + '</strong><span>' + escHtml(item.latest_message_time || item.owner || 'CS Team') + '</span></div><span class="human-chat-ticket-status">' + escHtml(humanChatStatusLabel(item.status || selectedHumanChatStatus)) + '</span></div>'
         + '<p>' + escHtml(item.latest_message_preview || item.reason || '-') + '</p>'
-        + '<div class="handoff-item-meta"><span class="handoff-priority priority-' + escHtml(item.priority || 'medium') + '">' + escHtml(handoffPriorityLabel(item.priority)) + '</span><span>' + escHtml(humanChatStatusLabel(item.status || selectedHumanChatStatus)) + '</span>' + (hasNew ? '<span class="handoff-new-badge">Baru</span>' : '') + '</div>'
+        + '<div class="handoff-item-meta"><span class="handoff-priority priority-' + escHtml(item.priority || 'medium') + '">' + escHtml(handoffPriorityLabel(item.priority)) + '</span>' + (hasNew ? '<span class="handoff-new-badge">Baru</span>' : '') + '</div>'
         + '</button>';
     }).join("");
   } catch (error) {
@@ -1454,7 +1454,7 @@ function selectHumanChatTicket(ticketId) {
   selectedHumanChatTicket = item;
   humanChatLatestHistoryId = Number(item.latest_message_id || 0);
   delete humanChatUnreadTickets[String(item.id || "")];
-  setHumanChatText("human-chat-title", "Ticket #" + item.id + " - " + (item.user_number || "Unknown"));
+  setHumanChatText("human-chat-title", "Ticket #" + item.id);
   setHumanChatText("human-chat-subtitle", isHumanChatReadonly(item.status) ? "Mode arsip. Chat ini sudah tidak aktif untuk dibalas." : "AI pause operasional. CS membalas manual dari panel ini.");
   setHumanChatText("human-chat-ticket-id", item.id);
   setHumanChatText("human-chat-user-number", item.user_number || "-");

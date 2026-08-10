@@ -7,7 +7,7 @@ var waStatusLoading = false;
 var waStatusBackoffUntil = 0;
 
 var pageTitles = {
-  whatsapp: ["WhatsApp","Kelola koneksi WhatsApp"],
+  whatsapp: ["Koneksi WhatsApp","Hubungkan WhatsApp dan kelola QR login"],
   products: ["Produk","Basis pengetahuan produk untuk Closingin AI by MJO Labs"],
   faqs:     ["FAQ","Jawaban cepat untuk pertanyaan pelanggan"],
   testimonials: ["Testimoni","Kelola foto dan video bukti pelanggan"],
