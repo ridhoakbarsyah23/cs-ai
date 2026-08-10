@@ -514,3 +514,25 @@ ports:
 - [ ] WA gateway health check `http://localhost:8001/health` berstatus `ok`.
 - [ ] QR WhatsApp berhasil discan.
 - [ ] Test chat dari admin panel berhasil.
+
+## Menjalankan Test AI Service
+
+Gunakan target Makefile dari root repository agar dependency Python mengikuti image Docker AI service, sementara source yang diuji tetap source lokal terbaru:
+
+```bash
+make test-ai
+```
+
+Target ini menjalankan `unittest` untuk file `ai-service/tests/test*.py` dengan bind mount `ai-service/` ke container. Jadi perubahan lokal bisa dites tanpa rebuild image.
+
+Untuk menjalankan subset tertentu:
+
+```bash
+make test-ai AI_SERVICE_PATTERN=test_service_routes.py
+```
+
+Jika memakai virtualenv Linux lokal di `ai-service/.venv`, test yang sama bisa dijalankan dengan:
+
+```bash
+make test-ai-local
+```

@@ -10,7 +10,7 @@ Deploy:
 """
 
 import os
-from sukumba_core.ai_service_logic import app, logger, SERVICE_VERSION
+from sukumba_core.ai_service_logic import *  # noqa: F403
 
 # ------------------------------------------------------------------
 # 9. MAIN
