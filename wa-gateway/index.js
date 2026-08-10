@@ -43,7 +43,9 @@ let lastDisconnectCode = null;
 let connectedUser = null;
 let connectionGeneration = 0;
 let reconnectTimer = null;
+let reconnectDueAt = null;
 let reconnectBackoffAttempt = 0;
+let manualQrFastRetryUntil = 0;
 let readyTimer = null;
 let connectWatchdogTimer = null;
 let lastQRLogAt = 0;
@@ -85,6 +87,7 @@ function clearConnectionTimers() {
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
+    reconnectDueAt = null;
   }
   if (readyTimer) {
     clearTimeout(readyTimer);
@@ -136,10 +139,21 @@ function resetAuthDir() {
 
 function scheduleReconnect(delayMs = 5000) {
   if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectDueAt = Date.now() + delayMs;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
+    reconnectDueAt = null;
     connectToWhatsApp();
   }, delayMs);
+}
+
+function armManualQrFastRetry() {
+  manualQrFastRetryUntil = Date.now() + 90000;
+  resetReconnectBackoff();
+}
+
+function isManualQrFastRetryActive() {
+  return manualQrFastRetryUntil > Date.now();
 }
 
 function resetReconnectBackoff() {
@@ -157,6 +171,11 @@ function scheduleBackoffReconnect(reason) {
   reconnectBackoffAttempt += 1;
   log('WARN', 'Connection closed (' + (reason || 'unknown') + '), reconnecting in ' + Math.round(delayMs / 1000) + 's... backoffAttempt=' + reconnectBackoffAttempt);
   scheduleReconnect(delayMs);
+}
+
+function isTransientNetworkClose(errorDetail, errorMessage = '') {
+  return /\b(EAI_AGAIN|ENOTFOUND|ECONNRESET|ETIMEDOUT|getaddrinfo|network|websocket error|connection was lost)\b/i
+    .test(String(errorDetail || "") + " " + String(errorMessage || ""));
 }
 
 // ------------------------------------------------------------------
@@ -1981,6 +2000,7 @@ async function connectToWhatsApp() {
     }
     const { connection, lastDisconnect, qr } = update;
     if (qr) {
+      manualQrFastRetryUntil = 0;
       lastQR = qr;
       isReady = false;
       setWAStatus('waiting_scan', 'qr_ready');
@@ -2033,10 +2053,15 @@ async function connectToWhatsApp() {
         log('WARN', 'Connection logged out, resetting auth and waiting for QR');
         resetAuthDir();
         scheduleReconnect(3000);
+      } else if (isManualQrFastRetryActive()) {
+        log('WARN', 'Connection closed (' + (reason || 'unknown') + ') during manual QR flow, retrying quickly');
+        resetReconnectBackoff();
+        scheduleReconnect(2000);
+      } else if ((reason === DisconnectReason.timedOut || reason === 408) && isTransientNetworkClose(errorDetail, lastDisconnect?.error?.message)) {
+        log('WARN', 'Connection closed (' + reason + ') due to transient network/DNS issue, using backoff reconnect');
+        scheduleBackoffReconnect(reason);
       } else if (reason === DisconnectReason.timedOut || reason === 408 || reason === DisconnectReason.restartRequired) {
-        // QR expired or connection timeout — reconnect segera tanpa backoff
-        // agar QR baru muncul dengan cepat
-        log('INFO', `Connection closed (${reason}), reconnecting quickly for new QR`);
+        log('INFO', 'Connection closed (' + reason + '), reconnecting quickly for QR/restart flow');
         resetReconnectBackoff();
         scheduleReconnect(2000);
       } else {
@@ -2073,6 +2098,7 @@ app.get('/wa-status', requireInternalAuth, (req, res) => res.json({
   hasQR: lastQR !== null,
   hasSocket: !!sock,
   reconnecting: !!reconnectTimer,
+  retryInMs: reconnectDueAt ? Math.max(0, reconnectDueAt - Date.now()) : 0,
   lastDisconnectCode,
   connectedUser
 }));
@@ -2107,6 +2133,7 @@ app.post('/wa-reconnect', requireInternalAuth, async (req, res) => {
     lastQR = null;
     isReady = false;
     lastDisconnectCode = null;
+    armManualQrFastRetry();
     setWAStatus('connecting', 'manual_reconnect_reset_auth');
     setTimeout(connectToWhatsApp, 800);
     res.json({ success: true, status: waStatus, detail: waStatusDetail });
@@ -2122,6 +2149,7 @@ app.post('/wa-reset-session', requireInternalAuth, async (req, res) => {
     lastQR = null;
     isReady = false;
     lastDisconnectCode = null;
+    armManualQrFastRetry();
     setWAStatus('connecting', 'manual_reset_session');
     setTimeout(connectToWhatsApp, 800);
     res.json({ success: true, status: waStatus, detail: waStatusDetail });
@@ -2137,6 +2165,7 @@ app.get('/health', (req, res) => res.json({
   isReady,
   hasQR: lastQR !== null,
   reconnecting: !!reconnectTimer,
+  retryInMs: reconnectDueAt ? Math.max(0, reconnectDueAt - Date.now()) : 0,
   lastDisconnectCode,
   connectedUser
 }));

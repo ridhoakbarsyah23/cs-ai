@@ -3,6 +3,19 @@
 // ================================================================
 var waFocusScrollAt = 0;
 var waFocusedSection = "";
+var WA_QR_FAST_POLL_MS = 2000;
+var WA_QR_IDLE_POLL_MS = 5000;
+
+function restartWAStatusPolling(delayMs) {
+  if (qrInterval) clearInterval(qrInterval);
+  qrInterval = setInterval(function () { loadWAStatus(true); }, delayMs || WA_QR_FAST_POLL_MS);
+}
+
+function waRetryDescription(base, retryInMs) {
+  var retrySeconds = Math.ceil(Number(retryInMs || 0) / 1000);
+  if (!retrySeconds) return base;
+  return base + " Percobaan berikutnya sekitar " + retrySeconds + " detik.";
+}
 
 function loadQRScript(cb) {
   if (window.QRCode) { cb(); return; }
@@ -151,12 +164,11 @@ function setWAStatusView(config) {
   serviceDot.className = "dot " + config.state;
   sidebarLabel.textContent = config.sidebar;
   qrSection.hidden = !config.showQR;
-  if (connectingSection) connectingSection.hidden = !config.showConnecting;
+  if (connectingSection) connectingSection.hidden = true;
   if (connectingTitle) connectingTitle.textContent = config.connectingTitle || "QR diterima, sedang menghubungkan";
   if (connectingSub) connectingSub.textContent = config.connectingDescription || "Tunggu sebentar. Gateway sedang membuat sesi WhatsApp dan menyiapkan AI Customer Service.";
   if (!config.showQR && qrContainer) qrContainer.innerHTML = '<div class="skeleton-pulse" style="width: 220px; height: 220px; border-radius: 12px; margin: 0 auto;"></div>';
-  if (!config.showQR && !config.showConnecting) waFocusedSection = "";
-  if (config.showConnecting) focusWASectionOnMobile("wa-connecting-section");
+  if (!config.showQR) waFocusedSection = "";
 }
 
 function setWAConnectingView(description, updatedAt) {
@@ -208,8 +220,9 @@ async function loadWAStatus(force, options) {
       (data.status === "connected" && !data.isReady) ||
       (data.status === "waiting_scan" && !data.hasQR && data.hasSocket)
     ) {
-      setWAConnectingView(data.status === "connected" ? "WhatsApp sudah tersambung, AI sedang disiapkan." : "QR sudah diproses atau socket sedang dibuat. Mohon tunggu sebentar.", data.updatedAt);
-      if (!qrInterval) qrInterval = setInterval(function () { loadWAStatus(true); }, 3000);
+      var connectingDescription = data.status === "connected" ? "WhatsApp sudah tersambung, AI sedang disiapkan." : "QR sedang disiapkan atau socket sedang dibuat. Mohon tunggu sebentar.";
+      setWAConnectingView(waRetryDescription(connectingDescription, data.retryInMs), data.updatedAt);
+      if (!qrInterval) restartWAStatusPolling(WA_QR_FAST_POLL_MS);
       return;
     }
 
@@ -217,14 +230,14 @@ async function loadWAStatus(force, options) {
       setWAStatusView({ state: "waiting", icon: "qr-code", badge: "Menunggu QR", title: "Pindai QR Code untuk melanjutkan", description: "Gunakan menu Perangkat tertaut pada aplikasi WhatsApp.", service: "Menunggu autentikasi", ai: "Belum aktif", sidebar: "Menunggu QR", showQR: true, updatedAt: data.updatedAt });
       showQR();
       // Tetap polling agar QR yang expired/berubah bisa ter-refresh otomatis
-      if (!qrInterval) qrInterval = setInterval(function () { loadWAStatus(true); }, 5000);
+      if (!qrInterval) restartWAStatusPolling(WA_QR_IDLE_POLL_MS);
       return;
     }
 
     setWAStatusView({ state: "disconnected", icon: "wifi-off", badge: "Terputus", title: "WhatsApp belum terhubung", description: "Hubungkan ulang agar AI Customer Service dapat menerima pesan.", service: "Tidak aktif", ai: "Menunggu koneksi", sidebar: "Terputus", showQR: false, updatedAt: data.updatedAt });
     // Kalau gateway sedang reconnect, tetap polling supaya QR muncul begitu ready
     if (data.reconnecting && !qrInterval) {
-      qrInterval = setInterval(function () { loadWAStatus(true); }, 3000);
+      restartWAStatusPolling(WA_QR_FAST_POLL_MS);
     }
   } catch (error) {
     setWAStatusView({ state: "disconnected", icon: "alert-triangle", badge: "Gateway tidak tersedia", title: "Tidak dapat memeriksa koneksi", description: "Pastikan layanan WhatsApp Gateway sedang berjalan, lalu coba lagi.", service: "Tidak dapat dijangkau", ai: "Tidak aktif", sidebar: "Gateway error", showQR: false });
@@ -272,8 +285,8 @@ async function reconnectWA() {
     if (!response.ok) throw new Error("HTTP " + response.status);
     toast("Proses menghubungkan ulang dimulai");
     setWAConnectingView("Gateway sedang mencoba memakai session WhatsApp yang tersimpan.");
-    setTimeout(function () { loadWAStatus(true); }, 2500);
-    qrInterval = setInterval(function () { loadWAStatus(true); }, 5000);
+    setTimeout(function () { loadWAStatus(true); }, 800);
+    restartWAStatusPolling(WA_QR_FAST_POLL_MS);
   } catch (error) {
     toast("Gagal menghubungkan ulang WhatsApp", "var(--red)");
     console.error("Reconnect WhatsApp gagal:", error);
@@ -300,8 +313,8 @@ async function resetWASession() {
     if (!response.ok) throw new Error("HTTP " + response.status);
     toast("Session WhatsApp direset, tunggu QR baru");
     setWAStatusView({ state: "waiting", icon: "qr-code", badge: "Menyiapkan QR", title: "Menyiapkan QR Code baru", description: "Tunggu sebentar sampai QR Code WhatsApp muncul.", service: "Menunggu QR", ai: "Belum aktif", sidebar: "Menunggu QR", showQR: false, showConnecting: true, connectingTitle: "Menyiapkan QR Code", connectingDescription: "Gateway sedang membuat sesi login baru. QR akan muncul sebentar lagi." });
-    setTimeout(function () { loadWAStatus(true); }, 2500);
-    qrInterval = setInterval(function () { loadWAStatus(true); }, 5000);
+    setTimeout(function () { loadWAStatus(true); }, 800);
+    restartWAStatusPolling(WA_QR_FAST_POLL_MS);
   } catch (error) {
     toast("Gagal reset session WhatsApp", "var(--red)");
     console.error("Reset session WhatsApp gagal:", error);
