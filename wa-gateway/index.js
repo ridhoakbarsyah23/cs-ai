@@ -1371,7 +1371,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         const prefill = await localPackageOrderPrefill(combinedText);
         if (Object.keys(prefill).length) data.order_prefill = prefill;
         setOrderSession(from, { step: 'name', data, lastActivity: Date.now(), startedAt: Date.now() });
-        const reply = localPackageOrderReply(combinedText) || localOrderFormReply('Baik Kak, CS Syifa bantu pemesanan ya. Boleh lengkapi data berikut.');
+        const reply = localPackageOrderReply(combinedText) || localOrderFormReply('Baik Kak, CS Syifa bantu pemesanan ya. Boleh lengkapi data berikut.', prefill);
         const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
         await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(reply), {
           chatId: debounceBatch.chatId,

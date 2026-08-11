@@ -53,8 +53,18 @@ function productQuantitySignal(product) {
   return '';
 }
 
+function formatDashboardPrice(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  const digits = text.replace(/\D/g, '');
+  if (digits) return `Rp.${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+  const withoutRp = text.replace(/^rp[\s.]*/i, '').trim();
+  if (/^rp[\s.]*/i.test(text) && withoutRp) return `Rp.${withoutRp}`;
+  return text;
+}
+
 function fallbackPackagePrice(quantity) {
-  return String(quantity || '') === '2' ? 'Rp 159.000' : 'Rp 99.000';
+  return String(quantity || '') === '2' ? 'Rp.159.000' : 'Rp.99.000';
 }
 
 async function getDashboardProductsForPricing(logFn) {
@@ -78,9 +88,9 @@ async function getDashboardPackagePrice(quantity, logFn) {
     const products = await getDashboardProductsForPricing(logFn);
     const wanted = String(quantity || '1');
     const matched = products.find(p => productQuantitySignal(p) === wanted);
-    if (matched?.price) return { name: matched.name || `SUKUMBA ${wanted} box`, price: matched.price };
+    if (matched?.price) return { name: matched.name || `SUKUMBA ${wanted} box`, price: formatDashboardPrice(matched.price) };
     if (products.length === 1 && wanted === '1' && products[0].price) {
-      return { name: products[0].name || 'SUKUMBA 1 box', price: products[0].price };
+      return { name: products[0].name || 'SUKUMBA 1 box', price: formatDashboardPrice(products[0].price) };
     }
   } catch (e) {
     if(logFn) logFn('WARN', `Gagal ambil harga produk dashboard: ${e.message}`);
@@ -92,7 +102,7 @@ async function dashboardPriceLines(logFn) {
   try {
     const products = await getDashboardProductsForPricing(logFn);
     if (products.length) {
-      return 'Harga promo Sukumba:\n' + products.map(p => `${p.name}: ${p.price}`).join('\n');
+      return 'Harga promo Sukumba:\n' + products.map(p => `${p.name}: ${formatDashboardPrice(p.price)}`).join('\n');
     }
   } catch (e) {
     if(logFn) logFn('WARN', `Gagal susun daftar harga dashboard: ${e.message}`);
@@ -139,6 +149,7 @@ module.exports = {
   WA_CONNECT_WATCHDOG_MS,
   requireInternalAuth,
   axiosConfig,
+  formatDashboardPrice,
   getDashboardPackagePrice,
   dashboardPriceLines,
   fetchDynamicWaNumber

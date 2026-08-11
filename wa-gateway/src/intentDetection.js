@@ -4,7 +4,7 @@ const axios = require('axios');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { ADMIN_URL, AI_URL, MAX_HISTORY, axiosConfig, dashboardPriceLines } = config;
+const { ADMIN_URL, AI_URL, MAX_HISTORY, axiosConfig, getDashboardPackagePrice, dashboardPriceLines } = config;
 const helpers = require('./helpers');
 const { cleanNumber, numberFromPhoneJid, phoneJidFromNumber, resolveSenderNumber, isLidJid, resolvePhoneForLid, resolveMessageAddress, normalizePhoneNumber, connectedPhoneNumber, boundedRandomMs, sleep, createCombinedTextFromBatch, isPromoGreetingText, normalizedPromoGreetingReply, orderDataForm, orderHowToReply, isPriceSummaryText, isCompositionReplyText, isDosageReplyText, splitAiOutputIntoBubbles, splitLongTextIntoBubbles, textBubblesFromTemplate, normalizedRecentReplyText, isOrderCriticalReplyText, wasRecentReplyTextSent, markRecentReplyTextSent, startReplySequence, cancelPendingReplySequence, isReplySequenceStillValid, ensureReplySequenceStillValid, presenceTargetJids, sendPresenceWithLog, waitReplySequenceMs, waitDebouncedInitialTyping, sendDebouncedReplySequence, sendMediaAfterDebouncedText, debounceChatId, nextDebounceRunId, isDebounceRunCurrent, nextDebounceScheduleVersion, isDebounceScheduleCurrent, ensureDebounceScheduleCurrent, markInboundSeen, debounceAbortError, isDebounceAbortError, ensureDebounceRunCurrent, normalizeReplyFingerprint, debounceReplyFingerprint, ensureDebounceReplyNotDuplicate, markDebounceReplySent, waitForChatProcessingSlot, queueDebouncedInboundMessage, sendDebounceTyping, finalizeDebouncedProcessing, parseOrderIdentity, cleanDisplayName, isAlreadyProvidedReply, isClosingThanksReply, isSelfRecipientReply, parseQuantity, normalizeFormLabel, cleanFlexibleOrderValue, titleCaseFlexibleOrder, isFlexibleOrderNoiseLine, inferIndonesianProvince, extractFlexibleOrderLocation, parseFlexibleOrderForm, hasConsultationOnlySignal, isDirectConsultationStartRequest, directConsultationStartReply, generalQuestionStartReply, isGreetingOnlyStart, hasProductInfoQuestionSignal, hasOrderDataSignal, isGeneralQuestionStart, isPackageOrderShortcut, shouldSkipOrderFormParsing, parseStructuredOrderForm, buildOrderPrefill, inferOrderPackage, buildOrderProductAndTotal, orderSubtotalFromQuantity, calculateConfirmedOrderTotal, shippingCourierLabelFromData, applyShippingAuditToOrderData, normalizeAddressPart, captureAddressPart, normalizeStructuredOrderFields, cleanOrderStreetForAddress, compactRtRwPart, buildOrderAddress, displayOrderPayment, displayOrderMoney, cleanProductName, formatCleanOrderConfirmation, mergeStructuredOrderFields, structuredOrderPartialFields, missingStructuredOrderReply, storeStructuredOrderPartial, validateStructuredOrder, paymentMode, compactRevisionText, normalizeRevisionCompare, orderPaymentDisplay, orderPaymentPatchValue, activeOrderPayment, isOrderRevisionRequest, isNoRevisionMessage, isRevisionApproval, isRevisionCancel, cleanRevisionValue, stopAtOtherRevisionField, extractRevisionMatch, inferProductRevision, buildRevisionPatch, orderFieldDisplay, orderFieldOldValue, buildRevisionDiff, unchangedRevisionSummary, formatRevisionDraftReply, formatNoRevisionReply, formatRevisionAppliedReply, startOrderRevisionDraft, applyOrderRevisionDraft, handleStructuredOrderForm, isDirectCustomerJid, notifAdminEskalasi, getHistory, saveHistory, unwrapMessageContent, textFromMessageContent, quotedTextFromMessage, incomingPaymentProofMedia, incomingStickerMessage, hasCompletedPostOrderContext, stickerAutoReply, looksLikePaymentProofContext, summarizeMediaDownloadError, bufferFromStream, bufferFromBaileysMedia, handleIncomingPaymentProofMedia, quotedMessageForJid, quotedMessageForMessage, sendMessageWithDelay, sendTextAndRemember, getProfile, looksLikeIncomingOrderData, isOrderStatusQuestion, getOrderStatusReply, saveProfile, getActiveHandoff, getAiSystemContext } = helpers;
 
@@ -1252,9 +1252,29 @@ function isOrderSessionSideQuestion(text) {
   return !looksLikeFormData && hasQuestionStyle && (asksProduct || asksShipping || asksPayment);
 }
 
+function localOrderShortcutForm(prefill = {}) {
+  const paket = prefill.packageLabel || prefill.package || prefill.product || '';
+  const payment = prefill.payment || '';
+  return `Nama:
+No. HP:
+Alamat lengkap:
+Patokan:
+Kecamatan:
+Kab/Kota:
+Provinsi:
+
+Paket: ${paket || '1 box/2 box'}
+Pembayaran: ${payment || 'COD/TRF'}`;
+}
+
 function localOrderFormReply(intro = '', prefill = {}) {
-  const form = normalizedPromoGreetingReply(prefill);
-  return intro ? `${intro}\n\n${form}` : form;
+  let opening = intro || 'Boleh lengkapi data berikut ya Kak.';
+  if (prefill && (prefill.package || prefill.payment)) {
+    const packageText = prefill.package ? ` SUKUMBA ${prefill.package}` : '';
+    const paymentText = prefill.payment === 'TRF' ? ' transfer' : (prefill.payment ? ` ${prefill.payment}` : '');
+    opening = `Siap Kak, CS Syifa bantu pemesanan${packageText}${paymentText} ya. Boleh lengkapi data berikut:`;
+  }
+  return `${opening}\n\n${localOrderShortcutForm(prefill)}`;
 }
 
 

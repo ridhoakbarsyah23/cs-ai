@@ -1,6 +1,27 @@
 // ================================================================
 // PRODUCTS
 // ================================================================
+function formatProductPrice(value) {
+  var text = String(value || "").trim();
+  var digits = text.replace(/\D/g, "");
+  if (!digits) return text;
+  return "Rp." + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function bindProductPriceInput() {
+  var input = document.getElementById("p-price");
+  if (!input || input.dataset.priceFormatterBound) return;
+  input.dataset.priceFormatterBound = "1";
+  input.addEventListener("input", function () {
+    var formatted = formatProductPrice(input.value);
+    input.value = formatted;
+    input.setSelectionRange(formatted.length, formatted.length);
+  });
+  input.addEventListener("blur", function () {
+    input.value = formatProductPrice(input.value);
+  });
+}
+
 async function loadProducts() {
   try {
     var products = await api.get("/api/products");
@@ -26,7 +47,7 @@ async function loadProducts() {
         + '<div class="product-thumb">' + thumb + '</div>'
         + '<div style="min-width:0">'
         + '<div class="product-name">' + escHtml(p.name) + '</div>'
-        + '<div class="product-price">' + escHtml(p.price) + '</div>'
+        + '<div class="product-price">' + escHtml(formatProductPrice(p.price)) + '</div>'
         + (p.description ? '<div class="product-summary">' + escHtml(p.description) + '</div>' : '')
         + '</div>'
         + '<div class="product-actions product-card-actions">'
@@ -52,6 +73,7 @@ async function loadProducts() {
 }
 
 function openProductModal() {
+  bindProductPriceInput();
   document.getElementById("modal-product-title").textContent = "Tambah Produk";
   document.getElementById("p-id").value = "";
   document.getElementById("p-name").value = "";
@@ -69,11 +91,12 @@ function openProductModal() {
 }
 
 function editProductById(btn) {
+  bindProductPriceInput();
   var p = btn.closest(".product-item")._product;
   document.getElementById("modal-product-title").textContent = "Edit Produk";
   document.getElementById("p-id").value = p.id;
   document.getElementById("p-name").value = p.name;
-  document.getElementById("p-price").value = p.price;
+  document.getElementById("p-price").value = formatProductPrice(p.price);
   document.getElementById("p-speed").value = p.speed || "";
   document.getElementById("p-features").value = (p.features || []).join("\n");
   document.getElementById("p-description").value = p.description || "";
@@ -85,9 +108,10 @@ function editProductById(btn) {
 }
 
 async function deleteProductById(btn) {
+  var product = btn.closest(".product-item")._product || {};
   var ok = await appConfirm({
     title: "Hapus Produk",
-    message: "Produk ini akan dihapus dari katalog dan tidak tampil lagi untuk jawaban CS.",
+    message: 'Hapus produk "' + (product.name || "ini") + '"?',
     detail: "Aksi ini tidak menghapus riwayat order yang sudah ada.",
     okText: "Hapus",
     cancelText: "Batal"
@@ -107,7 +131,7 @@ async function saveProduct() {
   var id = document.getElementById("p-id").value;
   var data = {
     name: document.getElementById("p-name").value,
-    price: document.getElementById("p-price").value,
+    price: formatProductPrice(document.getElementById("p-price").value),
     speed: document.getElementById("p-speed").value,
     features: document.getElementById("p-features").value.split("\n").filter(function (f) { return f.trim(); }),
     description: document.getElementById("p-description").value,
