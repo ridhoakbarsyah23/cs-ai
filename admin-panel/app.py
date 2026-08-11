@@ -63,6 +63,7 @@ ALLOWED_SETTING_KEYS = {
     'company_hours',
     'company_contact',
     'wa_gateway_number',
+    'payment_info',
     'llm_provider',
     'llm_api_url',
     'llm_api_key',

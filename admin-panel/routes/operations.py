@@ -21,6 +21,11 @@ from admin_core.helpers import merge_profile, normalize_wa_number, wa_number_var
 
 operations_bp = Blueprint('operations', __name__)
 
+
+def _log_event(event, **fields):
+    payload = {'service': 'admin-panel', 'event': event, **fields}
+    current_app.logger.info(json.dumps(payload, ensure_ascii=False, default=str))
+
 PAYMENT_PROOF_MIME_EXT = {
     'image/jpeg': 'jpg',
     'image/png': 'png',
@@ -501,6 +506,14 @@ def create_order():
                                   (audit_values['order_subtotal'], audit_values['shipping_base'], audit_values['shipping_markup'],
                                    audit_values['shipping_cost'], audit_values['cod_fee'], audit_values['warehouse_name'],
                                    audit_values['shipping_audit_json'], now, existing['id']))
+                _log_event(
+                    'order_duplicate',
+                    userNumber=user_number,
+                    orderId=existing['id'],
+                    publicOrderId=public_order_id,
+                    paymentMethod=payment_method,
+                    source=source,
+                )
                 return jsonify({
                     'success': True,
                     'id': existing['id'],
@@ -529,6 +542,14 @@ def create_order():
              _clean_json_field(data.get('shipping_audit')), now))
         db_order_id = c.lastrowid
     current_app.logger.info(f"Order created: #{public_order_id} (db #{db_order_id})")
+    _log_event(
+        'order_created',
+        userNumber=user_number,
+        orderId=db_order_id,
+        publicOrderId=public_order_id,
+        paymentMethod=payment_method,
+        source=source,
+    )
     return jsonify({
         'success': True,
         'id': db_order_id,
@@ -1788,6 +1809,12 @@ def log_conversation():
                    data.get('user_message'), data.get('ai_response'), data.get('kb_context', '')))
         _lead_upsert(c, data.get('user_number'), user_message=data.get('user_message'),
                      ai_response=data.get('ai_response'), timestamp=data.get('timestamp'), source='WhatsApp', actor='System')
+    _log_event(
+        'conversation_logged',
+        userNumber=data.get('user_number'),
+        userMessageLength=len(str(data.get('user_message') or '')),
+        aiResponseLength=len(str(data.get('ai_response') or '')),
+    )
     return jsonify({'success': True})
 
 

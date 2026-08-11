@@ -32,6 +32,7 @@ async function loadSettings(){
   document.getElementById("s-location").value = s.company_location||"";
   document.getElementById("s-hours").value = s.company_hours||"";
   document.getElementById("s-contact").value = s.company_contact||"";
+  document.getElementById("s-payment-info").value = s.payment_info||"BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991";
   document.getElementById("s-provider").value = s.llm_provider||"openrouter";
   document.getElementById("s-api-url").value = s.llm_api_url||"https://openrouter.ai/api/v1/chat/completions";
   document.getElementById("s-model").value = s.ai_model||"qwen/qwen3-32b:free";
@@ -55,6 +56,7 @@ async function saveSettings(){
     company_location: document.getElementById("s-location").value,
     company_hours: document.getElementById("s-hours").value,
     company_contact: document.getElementById("s-contact").value,
+    payment_info: document.getElementById("s-payment-info").value,
     llm_provider: document.getElementById("s-provider").value,
     llm_api_url: document.getElementById("s-api-url").value,
     llm_api_key: document.getElementById("s-apikey").value,

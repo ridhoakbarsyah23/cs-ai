@@ -98,8 +98,7 @@ Terima kasih."""
     },
     {
         'title': 'Transfer Info',
-        'content': """BCA a.n. ARYANNA HASNA KHUMAIRA
-0463343991
+        'content': """{{payment_info}}
 
 Kalau sudah transfer, sertakan bukti transaksinya di sini ya Kak.
 Kira-kira mau TF jam berapa ya Kak?"""
