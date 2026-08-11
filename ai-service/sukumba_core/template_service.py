@@ -122,11 +122,11 @@ class TemplateService:
             return dyn
         return fallback_templates.order_form(intro)
 
-    def transfer_info(self):
+    def transfer_info(self, payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
         dyn = self.dynamic('Transfer Info', None)
         if dyn and not looks_like_legacy_transfer_template(dyn):
-            return dyn
-        return fallback_templates.transfer_info()
+            return dyn.replace('{{payment_info}}', payment_info)
+        return fallback_templates.transfer_info(payment_info)
 
     def cod_1_box(self):
         dyn = self.dynamic('COD 1 Box', None)

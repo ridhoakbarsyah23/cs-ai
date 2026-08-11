@@ -514,7 +514,8 @@ def conversation_wrap_up_reply(raw_text):
     return conversation_helpers.conversation_wrap_up_reply(raw_text)
 
 def payment_method_reply(raw_text):
-    return order_helpers.payment_method_reply(raw_text)
+    payment_info = get_settings().get('payment_info', 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991')
+    return order_helpers.payment_method_reply(raw_text, payment_info=payment_info)
 
 def package_recommendation_reply(raw_text, profile=None, history=None):
     return order_helpers.package_recommendation_reply(raw_text, profile, history)
@@ -585,7 +586,9 @@ template_cara_konsumsi = template_service.cara_konsumsi
 template_aturan_minum = template_service.aturan_minum
 template_ask_ever_consumed = template_service.ask_ever_consumed
 template_order_form = template_service.order_form
-template_transfer_info = template_service.transfer_info
+def template_transfer_info():
+    payment_info = get_settings().get('payment_info', 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991')
+    return template_service.transfer_info(payment_info)
 template_cod_1_box = template_service.cod_1_box
 template_empathy_reply = template_service.empathy_reply
 template_order_success = template_service.order_success
@@ -680,10 +683,10 @@ def order_total_after_confirmation_reply(profile):
             'pending_order_warehouse': warehouse.get('name') or '',
         }
 
+    payment_info = get_settings().get('payment_info', 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991')
     transfer_info = (
         '\n\nSilakan transfer ke rekening berikut ya Kak:\n'
-        'BCA a.n. ARYANNA HASNA KHUMAIRA\n'
-        '0463343991\n\n'
+        f'{payment_info}\n\n'
         'Kalau sudah transfer, boleh kirim bukti transaksinya di sini ya Kak.'
     ) if payment_label == 'Transfer' else ''
     reply = (
@@ -958,12 +961,10 @@ def _format_rupiah_label(value):
     text = str(value or "").strip()
     if not text:
         return ""
-    if re.search(r"\brp\b", text, re.IGNORECASE):
-        return re.sub(r"\brp\b", "Rp", text, flags=re.IGNORECASE)
-    if re.search(r"\d", text):
-        return "Rp " + text
-    return text
-
+    digits = re.sub(r"\D", "", text)
+    if digits:
+        return "Rp " + re.sub(r"\B(?=(\d{3})+(?!\d))", ".", digits)
+    return re.sub(r"\brp\b", "Rp", text, flags=re.IGNORECASE)
 
 def _dynamic_price_lines():
     headers = {'X-Internal-Key': INTERNAL_API_KEY} if INTERNAL_API_KEY else {}

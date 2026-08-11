@@ -46,11 +46,10 @@ def is_payment_method_question(raw_text):
     )
 
 
-def transfer_info_reply():
+def transfer_info_reply(payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
     return (
         "Bisa transfer ke rekening berikut ya Kak:\n\n"
-        "BCA a.n. ARYANNA HASNA KHUMAIRA\n"
-        "0463343991\n\n"
+        f"{payment_info}\n\n"
         "Kalau sudah transfer, boleh kirim bukti transaksinya di sini ya Kak."
     )
 
@@ -62,7 +61,7 @@ def transfer_followup_reply():
     )
 
 
-def payment_method_reply(raw_text):
+def payment_method_reply(raw_text, payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
     lower = compact_text(raw_text)
     asks_cod = re.search(r'\b(cod|bayar\s+di\s+tempat)\b', lower)
     asks_transfer = re.search(r'\b(tf|transfer|trf|rekening|rek|norek|no\s*rek|nomor\s*rekening)\b', lower)
@@ -75,7 +74,7 @@ def payment_method_reply(raw_text):
         return (
             "Bisa Kak, pembayaran tersedia COD dan transfer.\n\n"
             "Untuk COD, totalnya nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n"
-            + transfer_info_reply()
+            + transfer_info_reply(payment_info)
         )
     if asks_cod:
         return (
@@ -83,7 +82,7 @@ def payment_method_reply(raw_text):
             "Kalau Kakak mau order, boleh pilih paket 1 box atau 2 box dulu."
         )
     if asks_transfer:
-        return transfer_info_reply()
+        return transfer_info_reply(payment_info)
     return (
         "Bisa Kak, pembayaran tersedia COD dan transfer. "
         "Kalau Kakak mau order, CS Syifa bantu arahkan pilih paket dan cek totalnya."

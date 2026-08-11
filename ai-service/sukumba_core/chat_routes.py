@@ -1,6 +1,8 @@
 """Flask transport layer for the AI chat endpoint."""
 
 from dataclasses import dataclass
+import json
+import time
 from typing import Any, Callable
 
 from flask import Blueprint, jsonify, request
@@ -23,6 +25,11 @@ class ChatRouteDeps:
     logger: Any
 
 
+def _log_event(logger, event, **fields):
+    payload = {'service': 'ai-service', 'event': event, **fields}
+    logger.info(json.dumps(payload, ensure_ascii=False, default=str))
+
+
 def create_chat_blueprint(deps):
     """Create the chat Blueprint with explicitly supplied dependencies."""
 
@@ -34,15 +41,18 @@ def create_chat_blueprint(deps):
     @bp.route('/ai-chat', methods=['POST'])
     @deps.require_internal_auth
     def ai_chat():
+        started_at = time.monotonic()
         raw_content = ''
         history = []
         profile = {}
+        user_number = ''
         try:
             data = request.get_json(silent=True) or {}
             raw_content = data.get('content', '')
             content = deps.sanitize_input(raw_content)
             history = data.get('history', [])
             profile = deps.normalize_profile(data.get('profile', {}))
+            user_number = str(data.get('userNumber') or data.get('user_number') or '')
             knowledge_context = str(
                 data.get('knowledgeContext', '') or ''
             )[:2500]
@@ -58,9 +68,20 @@ def create_chat_blueprint(deps):
                 deps.get_settings(),
                 pipeline_deps,
             )
-            return deps.chat_response(
-                run_chat_pipeline(context, pipeline_deps)
+            result = run_chat_pipeline(context, pipeline_deps)
+            _log_event(
+                deps.logger,
+                'ai_route',
+                userNumber=user_number,
+                intent=result.intent,
+                agent=result.agent,
+                activeFlow=result.profile_updates.get('active_flow'),
+                pendingSlot=result.profile_updates.get('pending_slot'),
+                needsHandoff=result.needs_handoff,
+                historyCount=len(history) if isinstance(history, list) else 0,
+                latencyMs=int((time.monotonic() - started_at) * 1000),
             )
+            return deps.chat_response(result)
         except Exception:
             deps.logger.exception("AI Chat error")
             fallback_intent, _ = deps.deterministic_intent(
@@ -79,6 +100,15 @@ def create_chat_blueprint(deps):
                 fallback_reply = deps.deterministic_safe_reply(
                     raw_content, fallback_intent, profile, history
                 )
+            _log_event(
+                deps.logger,
+                'ai_route_error',
+                userNumber=user_number,
+                intent=fallback_intent,
+                agent='deterministic_fallback',
+                historyCount=len(history) if isinstance(history, list) else 0,
+                latencyMs=int((time.monotonic() - started_at) * 1000),
+            )
             return jsonify({
                 'choices': [{
                     'message': {

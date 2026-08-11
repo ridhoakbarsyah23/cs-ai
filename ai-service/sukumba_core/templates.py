@@ -125,10 +125,9 @@ def order_form(intro=None):
     )
 
 
-def transfer_info():
+def transfer_info(payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
     return (
-        "BCA a.n. ARYANNA HASNA KHUMAIRA\n"
-        "0463343991\n\n"
+        f"{payment_info}\n\n"
         "Kalau sudah transfer, sertakan bukti transaksinya di sini ya Kak.\n"
         "Kira-kira mau TF jam berapa ya Kak?"
     )
