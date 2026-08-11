@@ -1762,7 +1762,7 @@ function looksLikePaymentProofContext(caption, history = [], profile = {}) {
   if (/\b(bukti\s*(transfer|tf|pembayaran)|transfer|tf|trf|rekening|pembayaran|sudah\s*(tf|transfer|bayar))\b/i.test(lowerCaption)) return true;
   if (profile && /order|payment|pembayaran|post_order/i.test(`${profile.active_flow || ''} ${profile.active_stage || ''} ${profile.pending_slot || ''} ${profile.summary || ''}`)) return true;
   const recent = (history || []).slice(-10).map(item => String(item?.content || '')).join(' ').toLowerCase();
-  return /bca a\.n\.|0463343991|bukti\s*transaksi|bukti\s*transfer|setelah transfer|rekening|pembayaran|order id|pesanan berhasil|sudah transfer|segera transfer/i.test(recent);
+  return /bukti\s*transaksi|bukti\s*transfer|setelah transfer|rekening|pembayaran|order id|pesanan berhasil|sudah transfer|segera transfer/i.test(recent);
 }
 
 function summarizeMediaDownloadError(error) {

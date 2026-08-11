@@ -24,12 +24,12 @@ const app = express();
 app.use(bodyParser.json());
 
 const config = require('./src/config');
-const { PORT, ADMIN_URL, AI_URL, MAX_HISTORY, ADMIN_WA, EXPECTED_WA_NUMBER, INTERNAL_API_KEY, INBOUND_BURST_DEBOUNCE_MS, SEND_MESSAGE_TIMEOUT_MS, DEBOUNCE_IDLE_MIN_MS, DEBOUNCE_IDLE_MAX_MS, DEBOUNCE_TYPING_MIN_MS, DEBOUNCE_TYPING_MAX_MS, INITIAL_TYPING_MIN_MS, INITIAL_TYPING_MAX_MS, INTER_BUBBLE_GAP_MIN_MS, INTER_BUBBLE_GAP_MAX_MS, FOLLOWUP_TYPING_MIN_MS, FOLLOWUP_TYPING_MAX_MS, MEDIA_AFTER_TEXT_DELAY_MIN_MS, MEDIA_AFTER_TEXT_DELAY_MAX_MS, PAYMENT_PROOF_REPLY_DELAY_MIN_MS, PAYMENT_PROOF_REPLY_DELAY_MAX_MS, WA_CONNECT_WATCHDOG_MS, requireInternalAuth, axiosConfig, getDashboardPackagePrice, dashboardPriceLines, fetchDynamicWaNumber } = config;
+const { PORT, ADMIN_URL, AI_URL, MAX_HISTORY, ADMIN_WA, EXPECTED_WA_NUMBER, INTERNAL_API_KEY, INBOUND_BURST_DEBOUNCE_MS, SEND_MESSAGE_TIMEOUT_MS, DEBOUNCE_IDLE_MIN_MS, DEBOUNCE_IDLE_MAX_MS, DEBOUNCE_TYPING_MIN_MS, DEBOUNCE_TYPING_MAX_MS, INITIAL_TYPING_MIN_MS, INITIAL_TYPING_MAX_MS, INTER_BUBBLE_GAP_MIN_MS, INTER_BUBBLE_GAP_MAX_MS, FOLLOWUP_TYPING_MIN_MS, FOLLOWUP_TYPING_MAX_MS, MEDIA_AFTER_TEXT_DELAY_MIN_MS, MEDIA_AFTER_TEXT_DELAY_MAX_MS, PAYMENT_PROOF_REPLY_DELAY_MIN_MS, PAYMENT_PROOF_REPLY_DELAY_MAX_MS, WA_CONNECT_WATCHDOG_MS, requireInternalAuth, axiosConfig, getDashboardPackagePrice, dashboardPriceLines, fetchDynamicWaNumber, fetchDynamicPaymentInfo } = config;
 const { aiQueue } = require('./src/queue');
 
 // ------------------------------------------------------------------
 // 1. LOGGING (Moved to src/logger.js)
-const { log, summarizeBaileysError, statusName } = require('./src/logger');
+const { log, logEvent, summarizeBaileysError, statusName } = require('./src/logger');
 
 
 
@@ -480,7 +480,7 @@ function isOrderPaymentQuestion(text) {
     && (/[?]/.test(lower) || /\b(bisa|boleh|minta|mintak|kirim|kirimkan|share|ada|tersedia|pakai|pake|support|gimana|bagaimana|kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|baik|ok|oke|siap|iya|ya|segera|nanti|besok|akan|sudah|udah)\b/i.test(lower));
 }
 
-function orderPaymentQuestionReply(text, session) {
+function orderPaymentQuestionReply(text, session, paymentInfo) {
   const lower = String(text || '').toLowerCase().trim();
   const wantsCod = /\b(cod|bayar\s+di\s+tempat)\b/i.test(lower);
   const wantsTransfer = /\b(tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening)\b/i.test(lower);
@@ -494,13 +494,13 @@ function orderPaymentQuestionReply(text, session) {
   if (transferFollowup && !asksAccount) return localTransferFollowupReply();
 
   if (wantsCod && wantsTransfer) {
-    return 'Bisa Kak, pembayaran tersedia COD dan transfer. Untuk COD, totalnya nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n' + localTransferInfoReply();
+    return 'Bisa Kak, pembayaran tersedia COD dan transfer. Untuk COD, totalnya nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n' + localTransferInfoReply(paymentInfo);
   }
   if (wantsCod) {
     return 'Bisa COD ya Kak. Total COD nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\nSilakan lanjut isi form ordernya ya Kak. Di bagian TF/COD tulis COD.';
   }
   if (wantsTransfer) {
-    return localTransferInfoReply();
+    return localTransferInfoReply(paymentInfo);
   }
   return 'Bisa Kak, pembayaran tersedia COD dan transfer.\n\nSilakan lanjut isi form ordernya ya Kak. Di bagian TF/COD tinggal tulis pilihan Kakak.';
 }
@@ -535,7 +535,8 @@ async function handleOrderFlow(from, text, sock, senderNumber) {
   }
 
   if (step !== 'confirm' && step !== 'revision_confirm' && isOrderPaymentQuestion(text)) {
-    reply = orderPaymentQuestionReply(text, session);
+    const paymentInfo = await fetchDynamicPaymentInfo();
+    reply = orderPaymentQuestionReply(text, session, paymentInfo);
     session.lastActivity = Date.now();
     persistOrderSessions();
     await sendMessageWithDelay(sock, from, { text: reply });
@@ -725,9 +726,11 @@ async function handleOrderFlow(from, text, sock, senderNumber) {
         const paymentLabel = d.payment || ((String(d.notes || '').match(/Pembayaran:\s*([^\n]+)/i) || [])[1]) || '-';
         const displayPay = paymentMode(paymentLabel) === 'COD' ? 'COD' : 'Transfer';
         if (quote && quote.success && quote.total_label) {
-          const transferInfo = displayPay === 'Transfer'
-            ? `\n\nSilakan transfer ke rekening berikut ya Kak:\nBCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991\n\nKalau sudah transfer, boleh kirim bukti transaksinya di sini ya Kak.`
-            : '';
+          let transferInfo = '';
+          if (displayPay === 'Transfer') {
+            const paymentInfo = await fetchDynamicPaymentInfo(log);
+            transferInfo = `\n\nSilakan transfer ke rekening berikut ya Kak:\n${paymentInfo}\n\nKalau sudah transfer, boleh kirim bukti transaksinya di sini ya Kak.`;
+          }
           reply = `Siap Kak, alamatnya sudah dikonfirmasi. Total ${displayPay} untuk pesanan Kakak sekitar ${quote.total_label}.${transferInfo}\n\nPesanan Kakak kami lanjutkan untuk diproses. Mohon ditunggu ya Kak.`;
         } else {
           reply = `Siap Kak, alamat dan data pesanan Kakak sudah dikonfirmasi ya. Pesanan Kakak kami lanjutkan untuk diproses.\n\nUntuk total akhir, CS Syifa cekkan manual dulu karena data ongkir wilayahnya belum terbaca otomatis.`;
@@ -1092,6 +1095,15 @@ async function processDebouncedBatch({ debounceBatch }) {
   const combinedMessageId = (debounceBatch.usedIds || batchMessages.map(item => item.id)).join(',');
   const guard = { chatId: debounceBatch.chatId, runId: debounceBatch.runId, messageId: combinedMessageId };
   const quoted = rawFrom && rawFrom !== from ? null : quotedMessageForMessage(from, lastBubble.msg || firstBubble.msg);
+
+  logEvent('inbound_batch', {
+    userNumber: senderNumber,
+    chatId: debounceBatch.chatId,
+    runId: debounceBatch.runId,
+    messageId: combinedMessageId,
+    batchCount: batchMessages.length,
+    textLength: combinedText.length
+  });
 
   activeDebounceRunsByJid.set(from, guard);
   if (rawFrom && rawFrom !== from) activeDebounceRunsByJid.set(rawFrom, guard);
@@ -1618,6 +1630,15 @@ async function processDebouncedBatch({ debounceBatch }) {
       }
 
       const priority = getChatPriority(from, combinedText);
+      const aiStartedAt = Date.now();
+      logEvent('ai_request', {
+        userNumber: senderNumber,
+        chatId: debounceBatch.chatId,
+        runId: debounceBatch.runId,
+        messageId: combinedMessageId,
+        priority,
+        historyCount: historyForAi.length
+      });
       const response = await aiQueue.add(priority, { chatId: debounceBatch.chatId }, 
         () => axios.post(`${AI_URL}/ai-chat`, {
           content: combinedText,
@@ -1649,6 +1670,18 @@ async function processDebouncedBatch({ debounceBatch }) {
 
       let aiReply = response.data.choices[0].message.content;
       const aiMeta = response.data._meta || {};
+      logEvent('ai_response', {
+        userNumber: senderNumber,
+        chatId: debounceBatch.chatId,
+        runId: debounceBatch.runId,
+        messageId: combinedMessageId,
+        intent: aiMeta.intent,
+        agent: aiMeta.agent,
+        activeFlow: aiMeta.profile_updates && aiMeta.profile_updates.active_flow,
+        pendingSlot: aiMeta.profile_updates && aiMeta.profile_updates.pending_slot,
+        needsHandoff: Boolean(aiMeta.needs_handoff),
+        latencyMs: Date.now() - aiStartedAt
+      });
       await saveProfile(senderNumber, aiMeta.profile_updates, aiMeta.summary);
 
       if (aiMeta.profile_updates && aiMeta.profile_updates.active_stage === 'completed' && aiMeta.profile_updates.pending_slot === 'none') {
@@ -1744,6 +1777,15 @@ async function processDebouncedBatch({ debounceBatch }) {
         debounceGuard: guard
       });
       if (sent.length) await saveHistory(senderNumber, 'assistant', sent.map(item => item.text).join('\n.\n'));
+      logEvent('reply_sent', {
+        userNumber: senderNumber,
+        chatId: debounceBatch.chatId,
+        runId: debounceBatch.runId,
+        messageId: combinedMessageId,
+        intent: aiMeta.intent,
+        agent: aiMeta.agent,
+        bubbles: sent.length
+      });
 
       if (aiMeta.start_order) {
         const prefill = aiMeta.order_prefill || {};
@@ -1785,6 +1827,13 @@ async function processDebouncedBatch({ debounceBatch }) {
         return false;
       }
       log('ERROR', `Error processing message: ${err.message}`);
+      logEvent('message_processing_error', {
+        userNumber: senderNumber,
+        chatId: debounceBatch.chatId,
+        runId: debounceBatch.runId,
+        messageId: combinedMessageId,
+        error: err.message
+      });
       const fallbackHistory = quotedContextText
         ? [...(dbHistory || []), { role: 'assistant', content: quotedContextText, timestamp: new Date(Date.now() - 1000).toISOString() }]
         : (dbHistory || []);

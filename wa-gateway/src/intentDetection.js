@@ -1310,13 +1310,9 @@ function localPackageOrderReply(text) {
 }
 
 
-function localTransferInfoReply() {
-  return `Bisa transfer ke rekening berikut ya Kak:
-
-BCA a.n. ARYANNA HASNA KHUMAIRA
-0463343991
-
-Kalau sudah transfer, boleh kirim bukti transaksinya di sini ya Kak.`;
+function localTransferInfoReply(paymentInfo) {
+  const info = paymentInfo || 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991';
+  return `Bisa transfer ke rekening berikut ya Kak:\n\n${info}\n\nKalau sudah transfer, boleh kirim bukti transaksinya di sini ya Kak.`;
 }
 
 function localTransferFollowupReply() {

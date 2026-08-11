@@ -57,14 +57,14 @@ function formatDashboardPrice(value) {
   const text = String(value || '').trim();
   if (!text) return '';
   const digits = text.replace(/\D/g, '');
-  if (digits) return `Rp.${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+  if (digits) return `Rp ${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
   const withoutRp = text.replace(/^rp[\s.]*/i, '').trim();
-  if (/^rp[\s.]*/i.test(text) && withoutRp) return `Rp.${withoutRp}`;
+  if (/^rp[\s.]*/i.test(text) && withoutRp) return `Rp ${withoutRp}`;
   return text;
 }
 
 function fallbackPackagePrice(quantity) {
-  return String(quantity || '') === '2' ? 'Rp.159.000' : 'Rp.99.000';
+  return String(quantity || '') === '2' ? 'Rp 159.000' : 'Rp 99.000';
 }
 
 async function getDashboardProductsForPricing(logFn) {
@@ -122,6 +122,18 @@ async function fetchDynamicWaNumber(logFn) {
   return EXPECTED_WA_NUMBER;
 }
 
+async function fetchDynamicPaymentInfo(logFn) {
+  try {
+    const res = await axios.get(`${ADMIN_URL}/api/public/settings`, axiosConfig);
+    if (res.data && res.data.payment_info) {
+      return res.data.payment_info;
+    }
+  } catch (e) {
+    if(logFn) logFn('WARN', `Gagal fetch payment_info dari admin: ${e.message}`);
+  }
+  return 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991';
+}
+
 module.exports = {
   PORT,
   ADMIN_URL,
@@ -152,5 +164,6 @@ module.exports = {
   formatDashboardPrice,
   getDashboardPackagePrice,
   dashboardPriceLines,
-  fetchDynamicWaNumber
+  fetchDynamicWaNumber,
+  fetchDynamicPaymentInfo
 };

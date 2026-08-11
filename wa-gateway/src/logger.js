@@ -9,6 +9,11 @@ function log(level, message) {
   try { fs.appendFileSync(LOG_FILE, line + '\\n'); } catch (e) { }
 }
 
+function logEvent(event, fields = {}) {
+  const payload = { service: 'wa-gateway', event, ...fields };
+  log('INFO', JSON.stringify(payload));
+}
+
 function summarizeBaileysError(err) {
   if (!err) return 'no_error_payload';
   const output = err.output || {};
@@ -35,6 +40,7 @@ function statusName(status) {
 
 module.exports = {
   log,
+  logEvent,
   summarizeBaileysError,
   statusName
 };
