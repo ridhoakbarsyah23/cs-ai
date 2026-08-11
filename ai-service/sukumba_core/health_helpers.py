@@ -215,17 +215,18 @@ def _digestive_detail_label(text):
 
 def _digestive_trigger_label(text):
     lower = html.unescape(str(text or '')).lower()
+    labels = []
     if re.search(r'\btelat\s+makan|belum\s+makan\b', lower):
-        return 'telat makan'
+        labels.append('telat makan')
     if re.search(r'\bkopi|teh|susu\b', lower):
-        return 'kopi/teh/susu'
+        labels.append('kopi/teh/susu')
     if re.search(r'\bpedas|makanan\s+asam|minuman\s+asam\b', lower):
-        return 'makanan pedas/asam'
+        labels.append('makanan pedas/asam')
     if re.search(r'\bstres|stress\b', lower):
-        return 'stres'
+        labels.append('stres')
     if re.search(r'\blangsung\s+rebahan|rebahan\b', lower):
-        return 'langsung rebahan setelah makan'
-    return ''
+        labels.append('langsung rebahan setelah makan')
+    return ', '.join(labels)
 
 
 def _digestive_context_duration(raw_text, profile=None, history=None):
@@ -624,7 +625,9 @@ def general_health_followup_reply(raw_text, profile=None, history=None):
             if not detail:
                 return (
                     f"Baik Kak, maag/asam lambungnya sudah sekitar {explicit_duration} ya. "
-                    "Yang paling terasa apa Kak: perih di ulu hati, asam naik/mulut pahit, kembung/begah, atau mual? Biasanya kambuh setelah telat makan, kopi, pedas/asam, stres, atau rebahan setelah makan?"
+                    "Yang paling terasa apa Kak: perih di ulu hati, asam naik/mulut pahit, kembung/begah, atau mual? "
+                    "Biasanya kambuh setelah telat makan, kopi, pedas/asam, stres, atau rebahan setelah makan? "
+                    "Ada tanda berat seperti sesak, nyeri dada berat, muntah darah, BAB hitam, atau muntah terus tidak Kak?"
                 )
             if not has_trigger_context and not has_trigger_now:
                 return (

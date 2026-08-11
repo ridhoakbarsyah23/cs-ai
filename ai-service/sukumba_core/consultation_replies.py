@@ -429,7 +429,7 @@ def _sukumba_pain_recommendation(focus='', timing='', duration=''):
     duration_text = f" dan sudah sekitar {duration}" if duration else ''
     context_text = f"{focus_text}{timing_text}{duration_text}"
     return (
-        f"Untuk pegal/linu ringan sampai sedang{context_text}, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa dulu, dan support pemulihan badan. Sukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
+        f"Untuk pegal/linu ringan sampai sedang{context_text}, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa dulu, dan support pemulihan badan.\n.\nSukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
         "Aturan minumnya 2x sehari sesudah makan. Untuk mulai coba, saya sarankan 1 box dulu; kalau keluhan sering kambuh atau aktivitas harian berat, 2 box promo lebih hemat untuk pemakaian lanjutan. Mau ambil 1 box dulu atau 2 box promo, Kak?"
     )
 
@@ -648,13 +648,15 @@ def _compose_dynamic_pain_reply(raw_text, profile=None, history=None):
     same_consult_context = bool(
         isinstance(profile, dict)
         and profile.get('active_flow') == 'consultation'
-        and profile.get('pending_slot') in {'pain_detail', 'age_duration', 'consultation_context'}
         and not previous_is_digestive
+        and not re.search(r'\b(akhir[-\s]*akhir\s+ini|belakangan\s+ini|sekarang|baru\s+ini|mulai\s+terasa|lagi\s+sering)\b', _lower_text(raw_text))
     )
     if raw_is_new_pain_complaint and (previous_is_digestive or not same_consult_context):
         # A new pain complaint must not borrow duration/timing from an older
         # digestive or unrelated consultation on the same number.
         duration = raw_duration
+        if not duration and raw_timing and isinstance(profile, dict) and profile.get('pending_slot') == 'pain_detail':
+            duration = _duration_from_context(profile, '', allow_profile=True)
         timing = raw_timing
     else:
         duration = (
@@ -669,7 +671,9 @@ def _compose_dynamic_pain_reply(raw_text, profile=None, history=None):
     if has_multiple_locations and not timing:
         question = _multi_area_question(locations, '')
         if question:
-            return f"Baik Kak, berarti {quality} di {location_text} ya. {question}"
+            if duration:
+                return f"Baik Kak, berarti {quality} di {location_text} sudah sekitar {duration} ya. {question}"
+            return f"Baik Kak, berarti {quality} di {location_text} ya. {question} Sudah berapa lama terasa?"
 
     if not location:
         if duration:
@@ -677,6 +681,18 @@ def _compose_dynamic_pain_reply(raw_text, profile=None, history=None):
         return f"Baik Kak, untuk keluhan {quality} saya bantu arahkan ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"
 
     if not duration and timing:
+        profile_duration = _duration_from_context(profile or {}, '', allow_profile=True)
+        if profile_duration and isinstance(profile, dict) and (profile.get('pending_slot') == 'pain_detail' or (profile.get('active_flow') == 'consultation' and not profile.get('complaint'))):
+            return (
+                f"Baik Kak, {quality} di {location_text} sudah sekitar {profile_duration} dan biasanya terasa {timing} ya. "
+                "Kalau muncul, ada bengkak besar, kesemutan/kebas, nyeri tajam, atau sampai susah jalan/duduk tidak Kak?"
+            )
+        if set(locations[:2]) == {'sendi', 'otot'}:
+            morning_extra = " Biasanya membaik setelah bergerak atau justru makin berat Kak?" if 'bangun tidur' in timing or 'pagi' in timing else ""
+            return (
+                f"Baik Kak, berarti {quality} di {location_text} biasanya terasa {timing} ya. "
+                f"Paling terasa di bagian mana dan sudah berapa lama Kak?{morning_extra}"
+            )
         return f"Baik Kak, berarti {quality} di {location_text} biasanya terasa {timing} ya. Keluhan ini sudah berapa lama Kak?"
 
     if not duration:
@@ -684,6 +700,16 @@ def _compose_dynamic_pain_reply(raw_text, profile=None, history=None):
         return f"Baik Kak, {quality} di {location_text} ya. Sudah berapa lama terasa Kak? {area_question}"
 
     if not timing:
+        active_pain_context = bool(
+            isinstance(profile, dict)
+            and profile.get('active_flow') == 'consultation'
+            and (profile.get('pending_slot') in {'pain_detail', 'age_duration', 'consultation_context'} or profile.get('consultation_topic'))
+        )
+        if active_pain_context:
+            return (
+                f"Baik Kak, {quality} di {location_text} sudah sekitar {duration} ya. "
+                "Kalau muncul, ada bengkak besar, kesemutan/kebas, nyeri tajam, atau sampai susah jalan/duduk tidak Kak?"
+            )
         area_question = _area_specific_question(location, '')
         question = area_question or "Biasanya lebih terasa setelah aktivitas, saat istirahat, atau terasa terus Kak?"
         return f"Baik Kak, {quality} di {location_text} sudah sekitar {duration} ya. {question}"
@@ -908,6 +934,7 @@ def pain_detail_followup_reply(raw_text, profile=None, history=None):
         explicit_location = _body_location_from_context(profile, last_assistant or context)
     movement_trigger = bool(re.search(r'\b(saat|waktu|pas|kalau|kalo|ketika)?\s*(di\s*gerak(?:kan)?|digerak(?:kan)?|bergerak|gerak|ditekuk|menekuk|jalan|berjalan|naik\s*turun|dipakai\s+aktivitas)\b', lower))
     after_activity_trigger = bool(re.search(r'\b(setelah|sesudah|habis|abis)\s+(aktivitas|aktifitas|kerja|jalan|jalan\s+jauh|berdiri|naik\s*turun)|\bhabis\s+banyak\s+(gerak|jalan|berdiri|kerja)\b|\bjalan\s+jauh\b', lower))
+    stair_trigger = bool(re.search(r'\b(naik\s*turun|tangga)\b', lower))
     morning_trigger = bool(re.search(r'\b(pagi|bangun\s+tidur|baru\s+bangun|bangun2|bangun-bangun)\b', lower))
     night_trigger = bool(re.search(r'\b(malam|malem|sore|menjelang\s+tidur)\b', lower))
     all_day_trigger = bool(re.search(r'\b(sepanjang\s+hari|seharian|terus-terusan|terus\s+terusan|terus|nggak\s+hilang|gak\s+hilang|tidak\s+hilang)\b', lower))
@@ -940,10 +967,24 @@ def pain_detail_followup_reply(raw_text, profile=None, history=None):
             focus = _pain_focus_label(_body_location_from_context(profile, last_assistant or context), mentions_joint, mentions_muscle)
         return _pain_red_flag_reply(red_flag_signals, focus)
 
+    if stair_trigger:
+        duration = _duration_from_context(profile or {}, '', allow_profile=True)
+        location_for_trigger = explicit_location or _body_location_from_context(profile, context)
+        timing = _pain_timing_label(raw_text)
+        asked_area_trigger = bool(re.search(r'\bapakah\b.{0,120}(ditekuk|naik[-\s]*turun|tangga|jalan\s+jauh)', last_assistant))
+        if duration and location_for_trigger and not asked_area_trigger:
+            return _sukumba_pain_recommendation(location_for_trigger, timing, duration)
+
     if duration_trigger or quality_trigger:
         return _compose_dynamic_pain_reply(raw_text, profile, history)
 
     if after_activity_trigger:
+        duration = _duration_from_context(profile or {}, '', allow_profile=True)
+        location_for_trigger = explicit_location or _body_location_from_context(profile, context)
+        timing = _pain_timing_label(raw_text)
+        asked_area_trigger = bool(re.search(r'\bapakah\b.{0,120}(ditekuk|naik[-\s]*turun|tangga|jalan\s+jauh)', last_assistant))
+        if duration and location_for_trigger and re.search(r'\b(naik\s*turun|tangga)\b', lower) and not asked_area_trigger:
+            return _sukumba_pain_recommendation(location_for_trigger, timing, duration)
         return _compose_dynamic_pain_reply(raw_text, profile, history)
 
     if explicit_location and (no_swelling or no_tingling):
@@ -963,6 +1004,12 @@ def pain_detail_followup_reply(raw_text, profile=None, history=None):
         return _compose_dynamic_pain_reply(raw_text, profile, history)
 
     if movement_trigger:
+        duration = _duration_from_context(profile or {}, '', allow_profile=True)
+        location_for_trigger = explicit_location or _body_location_from_context(profile, context)
+        timing = _pain_timing_label(raw_text)
+        asked_area_trigger = bool(re.search(r'\bapakah\b.{0,120}(ditekuk|naik[-\s]*turun|tangga|jalan\s+jauh)', last_assistant))
+        if duration and location_for_trigger and re.search(r'\b(naik\s*turun|tangga)\b', lower) and not asked_area_trigger:
+            return _sukumba_pain_recommendation(location_for_trigger, timing, duration)
         return _compose_dynamic_pain_reply(raw_text, profile, history)
 
     if morning_trigger:
@@ -1037,6 +1084,11 @@ def age_duration_followup_reply(raw_text, current=None, history=None):
     if need == 'pegal/linu':
         quality_text = f"{quality} " if quality else "pegal/linu "
         if len(locations) >= 2 and not explicit_timing:
+            if set(locations[:2]) == {'sendi', 'otot'}:
+                return (
+                    f"Baik Kak, {age_prefix}keluhannya sudah sekitar {duration} ya. "
+                    "Pegal/linunya lebih terasa di sendi atau otot, Kak?"
+                )
             return (
                 f"Baik Kak, {age_prefix}{quality_text}di {location_text} sudah sekitar {duration} ya. "
                 + _multi_area_question(locations, '')
@@ -1089,7 +1141,7 @@ def age_duration_followup_reply(raw_text, current=None, history=None):
     return ''
 
 def general_sukumba_consult_reply(current, need, raw_text=''):
-    duration = _duration_from_context(current, raw_text, allow_profile=False)
+    duration = _duration_from_context(current, raw_text, allow_profile=True)
     location = _specific_location(_body_location_from_context(current, raw_text))
 
     if need == 'stamina':
@@ -1111,6 +1163,11 @@ def general_sukumba_consult_reply(current, need, raw_text=''):
                 "Kalau muncul, ada bengkak besar, kesemutan/kebas, nyeri tajam, atau sampai susah jalan/duduk tidak Kak?"
             )
         if location and duration:
+            if quality and quality not in {'pegal', 'linu', 'pegal/linu'}:
+                return (
+                    f"Baik Kak, {quality} di {location} sudah sekitar {duration} ya. "
+                    "Kalau muncul, ada bengkak besar, kesemutan/kebas, nyeri tajam, atau sampai susah jalan/duduk tidak Kak?"
+                )
             area_question = _area_specific_question(location, '') or "Biasanya lebih terasa setelah aktivitas, saat istirahat, atau terasa terus Kak?"
             return f"Baik Kak, {quality} di {location} sudah sekitar {duration} ya. {area_question}"
         if location and timing:
@@ -1120,7 +1177,9 @@ def general_sukumba_consult_reply(current, need, raw_text=''):
             return f"Baik Kak, {quality} di {location} ya. Sudah berapa lama terasa Kak? {area_question}"
         if duration:
             return f"Baik Kak, sudah sekitar {duration} ya. Paling terasa di bagian mana Kak?"
-        return "Baik Kak, saya bantu arahkan ya. Paling terasa di bagian mana Kak?"
+        if re.search(r'\b(kesemutan|kebas|baal|mati\s+rasa)\b', _lower_text(raw_text)):
+            return "Baik Kak, untuk keluhan kesemutan/kebas saya bantu arahkan ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"
+        return "Baik Kak, saya bantu arahkan keluhan pegal/linu ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"
     if need == 'vitalitas':
         return (
             "Saya pahami Kak, untuk stamina/vitalitas pria perlu dilihat dari keluhan, durasi, tidur, stres, dan riwayat kesehatan juga. "

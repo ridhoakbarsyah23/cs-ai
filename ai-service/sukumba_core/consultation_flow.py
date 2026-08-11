@@ -31,6 +31,13 @@ def _starts_new_pain_complaint_without_duration(raw_text, profile=None):
     profile = profile if isinstance(profile, dict) else {}
     if not lower or not profile.get('duration') or _DURATION_RE.search(lower):
         return False
+    prior_complaint_text = ' '.join([
+        str(profile.get('complaint', '') or ''),
+        str(profile.get('complaint_detail', '') or ''),
+        str(profile.get('summary', '') or ''),
+    ]).strip()
+    if not prior_complaint_text:
+        return False
     if profile.get('last_question_id') == 'ask_pain_detail' and re.search(
         r'\b(tidak\s+ada|tdk\s+ada|gak\s+ada|ga\s+ada|nggak\s+ada|ngga\s+ada|aman|normal|cuma|hanya|sekadar|sekedar)\b.{0,80}\b(pegal|linu|ngilu|nyeri|sakit)\b.{0,40}\b(biasa|ringan|sedikit|dikit)?\b',
         lower,

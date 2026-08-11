@@ -570,7 +570,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
         )
         detailed_reply = _detailed_pain_reply(lower, location)
         has_red_flag_detail = bool(re.search(r'\b(bengkak|membengkak|benjol|kesemutan|kebas|baal|mati\s+rasa)\b', lower))
-        if detailed_reply and has_red_flag_detail:
+        if detailed_reply and has_red_flag_detail and (location or has_active_pain_context or has_duration_or_trigger):
             return (
                 detailed_reply,
                 'male_health',
@@ -594,7 +594,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             )
 
         return (
-            consultation_replies.general_sukumba_consult_reply({}, 'pegal/linu', raw_text),
+            consultation_replies.general_sukumba_consult_reply(profile, 'pegal/linu', raw_text),
             'male_health',
             'syifa_general_complaint_template',
             {

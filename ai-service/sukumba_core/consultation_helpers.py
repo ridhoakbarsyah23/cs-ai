@@ -162,12 +162,22 @@ def starts_new_complaint_without_duration(raw_text, profile=None):
         return False
 
     old_family = profile_complaint_family(profile)
-    if new_family != 'pain':
-        return False
-    if old_family != new_family:
-        return True
-
     raw_lower = raw.lower()
+    prior_complaint_text = ' '.join([
+        str(profile.get('complaint', '') or ''),
+        str(profile.get('complaint_detail', '') or ''),
+        str(profile.get('summary', '') or ''),
+    ]).strip()
+    if not prior_complaint_text and new_family == 'pain':
+        return False
+    if old_family and old_family != new_family:
+        return True
+    if new_family != 'pain':
+        return bool(
+            _has_new_complaint_marker(raw)
+            or re.search(r'\b(saya|aku)\s+(ada|punya|mengalami|sering)\b', raw_lower)
+        )
+
     has_explicit_pain_complaint = bool(re.search(
         r'\b(pegal|pegel|pagel|linu|ngilu|kaku|kemeng|encok|remuk|kram|sendi|otot)\b|\bnyeri\b(?!\s+tajam)|\bsakit\b(?!\s+tajam)',
         raw_lower,
