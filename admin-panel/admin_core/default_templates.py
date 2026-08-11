@@ -220,6 +220,7 @@ def default_settings(telegram_bot_token=''):
         'company_location': 'Perumahan Puri Permata Alam Blok C No.11, Purwosari, Baturraden, Banyumas',
         'company_hours': 'Chat WA: 24 jam | Kantor: Senin-Sabtu 08:00-17:00',
         'company_contact': '6285113622286',
+        'payment_info': 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991',
         'llm_provider': 'custom',
         'llm_api_url': 'https://api-hegen2.itn8n.tech/v1',
         'llm_api_key': '',

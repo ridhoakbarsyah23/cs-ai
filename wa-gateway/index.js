@@ -476,21 +476,21 @@ function isOrderFlowExitRequest(text) {
 
 function isOrderPaymentQuestion(text) {
   const lower = String(text || '').toLowerCase().trim();
-  return /\b(cod|bayar\s+di\s+tempat|tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower)
-    && (/[?]/.test(lower) || /\b(bisa|boleh|minta|mintak|kirim|kirimkan|share|ada|tersedia|pakai|pake|support|gimana|bagaimana|kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|baik|ok|oke|siap|iya|ya|segera|nanti|besok|akan|sudah|udah)\b/i.test(lower));
+  return /\b(cod|bayar|bayaran|bayar\s+di\s+tempat|tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower)
+    && (/[?]/.test(lower) || /\b(bisa|boleh|minta|mintak|kirim|kirimkan|share|ada|tersedia|pakai|pake|support|gimana|bagaimana|kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|baik|ok|oke|siap|iya|ya|segera|nanti|besok|akan|sudah|udah|mau|untuk|bayar|pembayaran)\b/i.test(lower));
 }
 
 function orderPaymentQuestionReply(text, session, paymentInfo) {
   const lower = String(text || '').toLowerCase().trim();
   const wantsCod = /\b(cod|bayar\s+di\s+tempat)\b/i.test(lower);
-  const wantsTransfer = /\b(tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening)\b/i.test(lower);
+  const wantsTransfer = /\b(tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower) || (/\b(bayar|bayaran)\b/i.test(lower) && !wantsCod);
   session.data = session.data || {};
   const prefill = session.data.order_prefill || {};
   if (wantsCod && !prefill.payment) prefill.payment = 'COD';
   if (wantsTransfer && !prefill.payment) prefill.payment = 'TRF';
   if (Object.keys(prefill).length) session.data.order_prefill = prefill;
   const asksAccount = /[?]/.test(lower) || /\b(kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|no\s*rek|nomor\s*rekening)\b/i.test(lower);
-  const transferFollowup = wantsTransfer && /\b(baik|ok|oke|siap|iya|ya|segera|nanti|besok|saya|aku|akan|mau|habis\s+ini|setelah\s+ini|sudah|udah)\b/i.test(lower);
+  const transferFollowup = wantsTransfer && /\b(habis\s+ini|setelah\s+ini|sudah|udah)\b/i.test(lower);
   if (transferFollowup && !asksAccount) return localTransferFollowupReply();
 
   if (wantsCod && wantsTransfer) {
@@ -1343,7 +1343,13 @@ async function processDebouncedBatch({ debounceBatch }) {
     }
 
     if (orderSessions[from] && isOrderSessionSideQuestion(combinedText)) {
-      const reply = await localTemplateReply(combinedText, dbHistory, profile, true) || await localSafeFallbackReply(combinedText, dbHistory, profile, true);
+      let reply = '';
+      if (isOrderPaymentQuestion(combinedText)) {
+        const paymentInfo = await fetchDynamicPaymentInfo(log);
+        reply = orderPaymentQuestionReply(combinedText, orderSessions[from], paymentInfo);
+        persistOrderSessions();
+      }
+      if (!reply) reply = await localTemplateReply(combinedText, dbHistory, profile, true) || await localSafeFallbackReply(combinedText, dbHistory, profile, true);
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
       await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(reply), {
         chatId: debounceBatch.chatId,

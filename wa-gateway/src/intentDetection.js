@@ -1321,12 +1321,12 @@ function localTransferFollowupReply() {
 
 function localPaymentQuestionReply(text, isInOrderFlow = false) {
   const lower = String(text || '').toLowerCase().trim();
-  const hasPayment = /\b(cod|bayar\s+di\s+tempat|tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower);
+  const hasPayment = /\b(cod|bayar|bayaran|bayar\s+di\s+tempat|tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower);
   const wantsCod = /\b(cod|bayar\s+di\s+tempat)\b/i.test(lower);
-  const wantsTransfer = /\b(tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening)\b/i.test(lower);
+  const wantsTransfer = /\b(tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower) || (/\b(bayar|bayaran)\b/i.test(lower) && !wantsCod);
   const asksAccount = /[?]/.test(lower) || /\b(kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|no\s*rek|nomor\s*rekening)\b/i.test(lower);
-  const transferFollowup = wantsTransfer && /\b(baik|ok|oke|siap|iya|ya|segera|nanti|besok|saya|aku|akan|mau|habis\s+ini|setelah\s+ini|sudah|udah)\b/i.test(lower);
-  const asksPayment = hasPayment && (asksAccount || /\b(bisa|ngga|nggak|ga|gak|boleh|ada|tersedia|pakai|pake|support|gimana|bagaimana|cek|tanya)\b/i.test(lower));
+  const transferFollowup = wantsTransfer && /\b(habis\s+ini|setelah\s+ini|sudah|udah)\b/i.test(lower);
+  const asksPayment = hasPayment && (asksAccount || /\b(bisa|ngga|nggak|ga|gak|boleh|ada|tersedia|pakai|pake|support|gimana|bagaimana|cek|tanya|mau|untuk|bayar|pembayaran)\b/i.test(lower));
   if (transferFollowup && !asksAccount) return localTransferFollowupReply();
   if (!asksPayment) return '';
 

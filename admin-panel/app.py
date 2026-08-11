@@ -24,6 +24,7 @@ import logging
 from admin_core.auth import configure_auth, login_required, require_internal_auth
 from admin_core.config import load_config
 from admin_core.db import configure_database, get_db, init_db
+from admin_core.default_templates import default_settings
 from admin_core.helpers import (
     allowed_file,
 )
@@ -189,7 +190,8 @@ def get_settings_api():
     with get_db() as conn:
         c = conn.cursor()
         c.execute('SELECT key, value FROM settings')
-        settings = {row[0]: row[1] for row in c.fetchall()}
+        settings = default_settings(TELEGRAM_BOT_TOKEN)
+        settings.update({row[0]: row[1] for row in c.fetchall()})
     for key in SECRET_SETTING_KEYS:
         if settings.get(key):
             settings[key] = ''
@@ -226,7 +228,8 @@ def public_settings():
     with get_db() as conn:
         c = conn.cursor()
         c.execute('SELECT key, value FROM settings')
-        settings = {row[0]: row[1] for row in c.fetchall()}
+        settings = default_settings(TELEGRAM_BOT_TOKEN)
+        settings.update({row[0]: row[1] for row in c.fetchall()})
     return jsonify(settings)
 
 

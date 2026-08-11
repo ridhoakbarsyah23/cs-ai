@@ -37,14 +37,13 @@ def order_prefill_for_choice(raw_text, payment=''):
 
 def is_payment_method_question(raw_text):
     lower = compact_text(raw_text)
-    has_payment = re.search(r'\b(cod|tf|transfer|trf|bayar\s+di\s+tempat|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b', lower)
+    has_payment = re.search(r'\b(cod|tf|transfer|trf|bayar|bayaran|bayar\s+di\s+tempat|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b', lower)
     if not has_payment:
         return False
     return bool(
-        re.search(r'\b(bisa|boleh|minta|mintak|kirim|kirimkan|share|tersedia|ada|support|pakai|menerima|terima|pembayaran|bayar|kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|baik|ok|oke|siap|iya|ya|segera|nanti|besok|akan|sudah|udah)\b', lower)
-        or re.fullmatch(r'(cod|tf|transfer|trf|cod bisa|tf bisa|transfer bisa)( kak)?', lower)
+        re.search(r'\b(bisa|boleh|minta|mintak|kirim|kirimkan|share|tersedia|ada|support|pakai|menerima|terima|pembayaran|bayar|untuk|kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|baik|ok|oke|siap|iya|ya|segera|nanti|besok|akan|sudah|udah|mau)\b', lower)
+        or re.fullmatch(r'((untuk|mau)\s+)?(cod|tf|transfer|trf|bayar|pembayaran|cod bisa|tf bisa|transfer bisa)( kak)?', lower)
     )
-
 
 def transfer_info_reply(payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
     return (
@@ -64,9 +63,9 @@ def transfer_followup_reply():
 def payment_method_reply(raw_text, payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
     lower = compact_text(raw_text)
     asks_cod = re.search(r'\b(cod|bayar\s+di\s+tempat)\b', lower)
-    asks_transfer = re.search(r'\b(tf|transfer|trf|rekening|rek|norek|no\s*rek|nomor\s*rekening)\b', lower)
+    asks_transfer = re.search(r'\b(tf|transfer|trf|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b', lower) or (re.search(r'\b(bayar|bayaran)\b', lower) and not asks_cod)
     asks_account = re.search(r'[?]|\b(kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|no\s*rek|nomor\s*rekening)\b', lower)
-    transfer_followup = asks_transfer and re.search(r'\b(baik|ok|oke|siap|iya|ya|segera|nanti|besok|saya|aku|akan|mau|habis\s+ini|setelah\s+ini|sudah|udah)\b', lower)
+    transfer_followup = asks_transfer and re.search(r'\b(habis\s+ini|setelah\s+ini|sudah|udah)\b', lower)
     if transfer_followup and not asks_account:
         return transfer_followup_reply()
 
