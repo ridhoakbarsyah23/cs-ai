@@ -483,7 +483,7 @@ function isOrderPaymentQuestion(text) {
 function orderPaymentQuestionReply(text, session, paymentInfo) {
   const lower = String(text || '').toLowerCase().trim();
   const wantsCod = /\b(cod|bayar\s+di\s+tempat)\b/i.test(lower);
-  const wantsTransfer = /\b(tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower) || (/\b(bayar|bayaran)\b/i.test(lower) && !wantsCod);
+  const wantsTransfer = /\b(tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening)\b/i.test(lower);
   session.data = session.data || {};
   const prefill = session.data.order_prefill || {};
   if (wantsCod && !prefill.payment) prefill.payment = 'COD';
@@ -1843,7 +1843,8 @@ async function processDebouncedBatch({ debounceBatch }) {
       const fallbackHistory = quotedContextText
         ? [...(dbHistory || []), { role: 'assistant', content: quotedContextText, timestamp: new Date(Date.now() - 1000).toISOString() }]
         : (dbHistory || []);
-      const fallbackReply = await localSafeFallbackReply(combinedText, fallbackHistory, profile || {});
+      const fallbackPaymentInfo = isOrderPaymentQuestion(combinedText) ? await fetchDynamicPaymentInfo(log) : '';
+      const fallbackReply = await localSafeFallbackReply(combinedText, fallbackHistory, profile || {}, false, fallbackPaymentInfo);
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
       await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(fallbackReply), {
         chatId: debounceBatch.chatId,

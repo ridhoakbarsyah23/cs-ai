@@ -1041,7 +1041,7 @@ function localConsultationTopicReply(text, history = [], profile = {}) {
     .trim();
 }
 
-async function localMultiTopicReply(text, history = [], profile = {}, isInOrderFlow = false) {
+async function localMultiTopicReply(text, history = [], profile = {}, isInOrderFlow = false, paymentInfo = '') {
   const lower = String(text || '').toLowerCase().trim();
   const topics = [];
   const add = (key, reply) => {
@@ -1063,7 +1063,7 @@ async function localMultiTopicReply(text, history = [], profile = {}, isInOrderF
   if (isShippingCostQuestion(lower)) add('shipping_cost', localShippingCostReply(lower));
   if (isShippingCourierQuestion(lower)) add('courier', localCourierReply());
   if (isShippingEstimateQuestion(lower)) add('shipping_estimate', localShippingEstimateReply());
-  const paymentReply = localPaymentQuestionReply(lower, isInOrderFlow);
+  const paymentReply = localPaymentQuestionReply(lower, isInOrderFlow, paymentInfo);
   if (paymentReply) add('payment', paymentReply);
   if (isTestimonialRequest(lower)) add('testimony', 'Boleh Kak, saya kirimkan testimoni customer SUKUMBA ya.');
 
@@ -1249,7 +1249,7 @@ function isOrderSessionSideQuestion(text) {
   const asksPayment = Boolean(localPaymentQuestionReply(lower));
   const hasQuestionStyle = /[?]|\b(apa|apakah|berapa|gimana|bagaimana|boleh|bisa|aman|ada|pakai|pake|cek|tanya)\b/i.test(lower);
   const looksLikeFormData = /\b(?:\+?62|0)\d[\d\s().-]{7,}\d\b|\b(jl|jln|jalan|rt|rw|kel|kelurahan|desa|kec|kecamatan|kab|kabupaten|kota|prov|provinsi)\b/i.test(lower);
-  return !looksLikeFormData && hasQuestionStyle && (asksProduct || asksShipping || asksPayment);
+  return !looksLikeFormData && (asksPayment || (hasQuestionStyle && (asksProduct || asksShipping)));
 }
 
 function localOrderShortcutForm(prefill = {}) {
@@ -1319,11 +1319,11 @@ function localTransferFollowupReply() {
   return 'Siap Kak, terima kasih. Setelah transfer, boleh kirim bukti transaksinya di sini ya. Nanti CS Syifa bantu teruskan untuk diproses.';
 }
 
-function localPaymentQuestionReply(text, isInOrderFlow = false) {
+function localPaymentQuestionReply(text, isInOrderFlow = false, paymentInfo = '') {
   const lower = String(text || '').toLowerCase().trim();
   const hasPayment = /\b(cod|bayar|bayaran|bayar\s+di\s+tempat|tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower);
   const wantsCod = /\b(cod|bayar\s+di\s+tempat)\b/i.test(lower);
-  const wantsTransfer = /\b(tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower) || (/\b(bayar|bayaran)\b/i.test(lower) && !wantsCod);
+  const wantsTransfer = /\b(tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening)\b/i.test(lower);
   const asksAccount = /[?]/.test(lower) || /\b(kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|no\s*rek|nomor\s*rekening)\b/i.test(lower);
   const transferFollowup = wantsTransfer && /\b(habis\s+ini|setelah\s+ini|sudah|udah)\b/i.test(lower);
   const asksPayment = hasPayment && (asksAccount || /\b(bisa|ngga|nggak|ga|gak|boleh|ada|tersedia|pakai|pake|support|gimana|bagaimana|cek|tanya|mau|untuk|bayar|pembayaran)\b/i.test(lower));
@@ -1339,13 +1339,13 @@ function localPaymentQuestionReply(text, isInOrderFlow = false) {
     : 'Kalau Kakak mau order, CS Syifa bantu arahkan pilih paket dan cek totalnya.';
 
   if (wantsCod && wantsTransfer) {
-    return 'Bisa Kak, pembayaran tersedia COD dan transfer. Untuk COD, totalnya nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n' + localTransferInfoReply();
+    return 'Bisa Kak, pembayaran tersedia COD dan transfer. Untuk COD, totalnya nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n' + localTransferInfoReply(paymentInfo);
   }
   if (wantsCod) {
     return `Bisa COD ya Kak. Total COD nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n${followUpCod}`;
   }
   if (wantsTransfer) {
-    return localTransferInfoReply();
+    return localTransferInfoReply(paymentInfo);
   }
   return `Bisa Kak, pembayaran tersedia COD dan transfer. ${followUpGeneral}`;
 }
@@ -1359,7 +1359,7 @@ function localGreetingReply(text) {
   return normalizedPromoGreetingReply();
 }
 
-async function localSafeFallbackReply(text, history = [], profile = {}, isInOrderFlow = false) {
+async function localSafeFallbackReply(text, history = [], profile = {}, isInOrderFlow = false, paymentInfo = '') {
   const lower = String(text || '').toLowerCase().trim();
   if (isDirectConsultationStartRequest(lower)) {
     return directConsultationStartReply();
@@ -1372,7 +1372,7 @@ async function localSafeFallbackReply(text, history = [], profile = {}, isInOrde
   if (isOperationalComplaint(lower)) {
     return localOperationalComplaintReply(lower);
   }
-  const multiTopicReply = await localMultiTopicReply(text, history, profile, isInOrderFlow);
+  const multiTopicReply = await localMultiTopicReply(text, history, profile, isInOrderFlow, paymentInfo);
   if (multiTopicReply) return multiTopicReply;
   if (isAgeEligibilityQuestion(lower)) {
     return localAgeEligibilityReply(text);
@@ -1382,7 +1382,7 @@ async function localSafeFallbackReply(text, history = [], profile = {}, isInOrde
   }
   const packageOrderReply = localPackageOrderReply(lower);
   if (packageOrderReply) return packageOrderReply;
-  const paymentQuestionReply = localPaymentQuestionReply(lower, isInOrderFlow);
+  const paymentQuestionReply = localPaymentQuestionReply(lower, isInOrderFlow, paymentInfo);
   if (paymentQuestionReply) return paymentQuestionReply;
   if (isPackageRecommendationRequest(lower)) {
     return localPackageRecommendationReply(text, history, profile);

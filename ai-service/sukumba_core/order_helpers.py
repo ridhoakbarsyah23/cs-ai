@@ -63,7 +63,7 @@ def transfer_followup_reply():
 def payment_method_reply(raw_text, payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
     lower = compact_text(raw_text)
     asks_cod = re.search(r'\b(cod|bayar\s+di\s+tempat)\b', lower)
-    asks_transfer = re.search(r'\b(tf|transfer|trf|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b', lower) or (re.search(r'\b(bayar|bayaran)\b', lower) and not asks_cod)
+    asks_transfer = re.search(r'\b(tf|transfer|trf|rekening|rek|norek|no\s*rek|nomor\s*rekening)\b', lower)
     asks_account = re.search(r'[?]|\b(kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|no\s*rek|nomor\s*rekening)\b', lower)
     transfer_followup = asks_transfer and re.search(r'\b(habis\s+ini|setelah\s+ini|sudah|udah)\b', lower)
     if transfer_followup and not asks_account:
