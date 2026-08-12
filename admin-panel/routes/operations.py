@@ -1326,7 +1326,7 @@ def get_payment_proofs():
         ).fetchall()
         total_pages = max((total + limit - 1) // limit, 1)
         return jsonify({
-            'items': _attach_payment_proofs(c, rows),
+            'items': [dict(row) for row in rows],
             'total': total,
             'page': page,
             'limit': limit,
