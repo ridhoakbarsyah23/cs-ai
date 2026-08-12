@@ -414,6 +414,7 @@ async function sendDebouncedReplySequence(sockRef, from, senderNumber, bubbles, 
   const sequence = options.sequence;
   const mode = options.mode || 'ai';
   const allowTemplateAfterFirst = mode !== 'ai';
+  const fastFirstReply = Boolean(options.fastFirstReply);
   const sendOptions = { ...(options.sendOptions || {}), skipDelay: true };
   const sent = [];
   const cleanBubbles = (bubbles || []).map(part => String(part || '').trim()).filter(Boolean).filter(part => part !== '.');
@@ -423,7 +424,11 @@ async function sendDebouncedReplySequence(sockRef, from, senderNumber, bubbles, 
     ensureReplySequenceStillValid(chatId, sequence, allowAfterFirst);
 
     if (index === 0) {
-      await waitDebouncedInitialTyping(sockRef, from, senderNumber, chatId, sequence);
+      if (fastFirstReply) {
+        log('INFO', `Debounce reply fast first bubble ${senderNumber} sequence=${sequence.sequenceId}`);
+      } else {
+        await waitDebouncedInitialTyping(sockRef, from, senderNumber, chatId, sequence);
+      }
     } else {
       const gapMs = boundedRandomMs(INTER_BUBBLE_GAP_MIN_MS, INTER_BUBBLE_GAP_MAX_MS, 30000, 60000);
       log('INFO', `Debounce reply gap ${senderNumber} selama ${gapMs}ms sequence=${sequence.sequenceId}`);
@@ -454,6 +459,10 @@ async function sendDebouncedReplySequence(sockRef, from, senderNumber, bubbles, 
       log('INFO', `Debounce reply duplicate recent allowed for first bubble ${senderNumber} sequence=${sequence.sequenceId}`);
     }
     const result = await sendMessageWithDelay(sockRef, from, { text: cleanBubbles[index] }, bubbleSendOptions);
+    if (!result) {
+      log('WARN', `Debounce reply bubble gagal terkirim ${senderNumber} ${index + 1}/${cleanBubbles.length} sequence=${sequence.sequenceId}`);
+      continue;
+    }
     markRecentReplyTextSent(chatId, cleanBubbles[index]);
     sequence.firstSent = true;
     activeReplySequencesByChatId.set(chatId, sequence);

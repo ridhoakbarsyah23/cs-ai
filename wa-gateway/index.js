@@ -1846,11 +1846,13 @@ async function processDebouncedBatch({ debounceBatch }) {
       const fallbackPaymentInfo = isOrderPaymentQuestion(combinedText) ? await fetchDynamicPaymentInfo(log) : '';
       const fallbackReply = await localSafeFallbackReply(combinedText, fallbackHistory, profile || {}, false, fallbackPaymentInfo);
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
+      log('INFO', `AI fallback fast reply used for ${senderNumber}`);
       await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(fallbackReply), {
         chatId: debounceBatch.chatId,
         sequence,
         mode: 'template',
-        debounceGuard: guard
+        debounceGuard: guard,
+        fastFirstReply: true
       });
       await saveHistory(senderNumber, 'assistant', fallbackReply);
       return true;
