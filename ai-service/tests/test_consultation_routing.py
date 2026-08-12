@@ -101,6 +101,36 @@ class ConsultationRoutingRegressionTest(unittest.TestCase):
                 self.assertIn("berapa lama", content)
                 self.assertEqual(updates.get("duration"), "")
 
+    def test_magg_typo_routes_to_digestive_consultation(self):
+        payload = self.ask("magg saya kambuh kak")
+        content = payload["choices"][0]["message"]["content"].lower()
+        meta = payload["_meta"]
+
+        self.assertEqual(meta["intent"], "male_health")
+        self.assertIn(meta["profile_updates"].get("pending_slot"), {"digestive_detail", "consultation_context"})
+        self.assertIn("maag", content)
+        self.assertNotEqual(meta["agent"], "conversation_agent")
+
+    def test_generic_stamina_drop_is_not_male_vitality(self):
+        payload = self.ask("stamina saya turun kak")
+        content = payload["choices"][0]["message"]["content"].lower()
+        meta = payload["_meta"]
+
+        self.assertEqual(meta["intent"], "male_health")
+        self.assertNotIn("ereksi", content)
+        self.assertNotIn("cepat keluar", content)
+        self.assertNotIn("gairah", content)
+        self.assertTrue("stamina" in content or "capek" in content or "kurang tenaga" in content)
+
+    def test_male_stamina_phrase_still_routes_to_vitality(self):
+        payload = self.ask("stamina pria saya turun kak")
+        content = payload["choices"][0]["message"]["content"].lower()
+        meta = payload["_meta"]
+
+        self.assertEqual(meta["intent"], "male_health")
+        self.assertIn("vitalitas", content)
+        self.assertTrue("ereksi" in content or "cepat keluar" in content or "stamina hubungan" in content)
+
     def test_customer_asks_product_review_gets_testimony_not_order_contact(self):
         payload = self.ask(
             "mau review nya dong kak",

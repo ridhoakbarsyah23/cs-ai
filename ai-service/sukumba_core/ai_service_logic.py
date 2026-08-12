@@ -1512,7 +1512,7 @@ def _answer_contains_slot(raw_text, qid):
         has_vitality_timing = bool(re.search(r'\b(pagi|bangun\s+tidur|malam|malem|setelah|sesudah|habis|abis|aktivitas|aktifitas|kerja|capek|lelah|stres|stress|begadang|kurang\s+tidur)\b', lower))
         return has_age or has_duration or has_vitality_detail or has_vitality_timing
     if qid == 'ask_complaint':
-        return bool(re.search(r'\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|capek|lelah|stamina|ereksi|loyo|cepat\s+keluar|keluhan|pusing|mual|demam|meriang|batuk|pilek|flu|maag|lambung|asam\s+lambung|perut|diare|mencret|sembelit|susah\s+bab|gatal|ruam|biduran|alergi|insomnia|susah\s+tidur|sendi|otot|lutut|kaki|betis|paha|pinggang|punggung|bahu|tangan|telapak|bagian)\b', lower))
+        return bool(re.search(r'\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|capek|lelah|stamina|ereksi|loyo|cepat\s+keluar|keluhan|pusing|mual|demam|meriang|batuk|pilek|flu|maag|magg|lambung|asam\s+lambung|perut|diare|mencret|sembelit|susah\s+bab|gatal|ruam|biduran|alergi|insomnia|susah\s+tidur|sendi|otot|lutut|kaki|betis|paha|pinggang|punggung|bahu|tangan|telapak|bagian)\b', lower))
     if qid == 'ask_risk_factors':
         return bool(re.search(r'\b(diabetes|gula|tensi|darah\s+tinggi|jantung|obat|tidak|tdk|gak|ga|nggak|ngga|normal|aman)\b', lower))
     if qid == 'ask_lifestyle':

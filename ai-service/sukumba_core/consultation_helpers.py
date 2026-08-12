@@ -55,7 +55,7 @@ def consultation_complaint_family(text):
         lower,
     ):
         return 'male_vitality'
-    if re.search(r'\b(maag|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|perut\s+begah|begah|kembung|mual|enek|eneg|asam\s+naik|sendawa|mulut\s+pahit|tenggorokan\s+panas|dada\s+panas|heartburn)\b', lower):
+    if re.search(r'\b(maag|magg|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|perut\s+begah|begah|kembung|mual|enek|eneg|asam\s+naik|sendawa|mulut\s+pahit|tenggorokan\s+panas|dada\s+panas|heartburn)\b', lower):
         return 'digestive'
     if re.search(
         r'\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|sendi|otot|lutut|'
@@ -74,7 +74,7 @@ def last_assistant_asked_digestive(history=None):
             break
     if not last_assistant:
         return False
-    digestive_terms = r"(maag|asam\s+lambung|gerd|lambung|asam\s+naik|ulu\s+hati|kembung|begah|mual|sendawa|mulut\s+pahit)"
+    digestive_terms = r"(maag|magg|asam\s+lambung|gerd|lambung|asam\s+naik|ulu\s+hati|kembung|begah|mual|sendawa|mulut\s+pahit)"
     question_terms = r"(berapa\s+lama|sudah\s+berapa|telat\s+makan|pedas|asam|kopi|teh|susu|stres|rebahan|sesak|muntah\s+darah|bab\s+hitam|nyeri\s+dada|nyeri\s+berat|paling\s+terasa|keluhan)"
     return bool(re.search(
         digestive_terms + r".{0,240}" + question_terms + r"|" + question_terms + r".{0,240}" + digestive_terms,

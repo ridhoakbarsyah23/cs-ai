@@ -488,8 +488,8 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
     if (
         re.search(
         r'\b(cepat\s+keluar|cepet\s+keluar|ejakulasi|ereksi|kurang\s+keras|gak\s+keras|ga\s+keras|tidak\s+keras|'
-        r'burung|mr\s*p|alat\s+vital|loyo|letoy|stamina\s+(saya|aku)?\s*(kurang|turun|drop)|'
-        r'kurang\s+stamina|stamina\s+hubungan|kurang\s+bergairah|gairah|libido|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng)\b',
+        r'burung|mr\s*p|alat\s+vital|loyo|letoy|stamina\s+(pria|hubungan|ranjang)|'
+        r'kurang\s+bergairah|gairah|libido|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng)\b',
         lower
         )
         and not re.search(r'\b\d{1,2}\s*(tahun|th|thn|hari|minggu|bulan)?\b', lower)

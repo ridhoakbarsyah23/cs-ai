@@ -220,7 +220,7 @@ def route_consultation_reply(raw_text, history=None, profile=None, deps=None):
             return reply
 
     need = consultation_replies.consultation_need_context(raw_text, current, history)
-    if need in {'pegal/linu', 'stamina'}:
+    if need in {'pegal/linu', 'stamina', 'digestive'}:
         return consultation_replies.general_sukumba_consult_reply(current, need, raw_text)
 
     if deps.is_short_contextual_reply(raw_text) and state.get('active_flow') == 'consultation':

@@ -263,7 +263,7 @@ def is_solution_request(raw_text):
 
 def consultation_need_context(raw_text, profile=None, history=None):
     raw_lower = _lower_text(raw_text)
-    digestive_pattern = r'\b(maag|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|perut\s+begah|begah|kembung|mual|enek|eneg|asam\s+lambung\s+naik|asam\s+naik|sendawa|mulut\s+pahit|tenggorokan\s+panas|dada\s+panas|heartburn)\b'
+    digestive_pattern = r'\b(maag|magg|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|perut\s+begah|begah|kembung|mual|enek|eneg|asam\s+lambung\s+naik|asam\s+naik|sendawa|mulut\s+pahit|tenggorokan\s+panas|dada\s+panas|heartburn)\b'
     if re.search(digestive_pattern, raw_lower):
         return 'digestive'
     if re.search(r'\b(vitalitas|ereksi|gairah|libido|cepat\s+keluar|cepet\s+keluar|ejakulasi|stamina\s+(pria|hubungan|ranjang)|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng|hubungan\s+badan|kurang\s+lama)\b', raw_lower):
@@ -640,7 +640,7 @@ def _compose_dynamic_pain_reply(raw_text, profile=None, history=None):
         str((profile or {}).get('complaint_detail', '') if isinstance(profile, dict) else ''),
         str((profile or {}).get('summary', '') if isinstance(profile, dict) else ''),
     ]).lower()
-    previous_is_digestive = bool(re.search(r'\b(maag|asam\s+lambung|gerd|lambung|ulu\s+hati)\b', profile_text))
+    previous_is_digestive = bool(re.search(r'\b(maag|magg|asam\s+lambung|gerd|lambung|ulu\s+hati)\b', profile_text))
     raw_is_new_pain_complaint = bool(raw_has_specific_pain and re.search(
         r'\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|sendi|otot|badan|lutut|kaki|pinggang|punggung|bahu|betis|paha|telapak)\b',
         _lower_text(raw_text),
@@ -1147,12 +1147,33 @@ def general_sukumba_consult_reply(current, need, raw_text=''):
     if need == 'stamina':
         if duration:
             return (
-                f"Saya pahami Kak, badan sering capek sudah {duration} ya. "
-                "Biar saya arahkan lebih pas, capeknya paling terasa kapan: setelah aktivitas, pagi hari, atau hampir sepanjang hari?"
+                f"Saya pahami Kak, badan sering capek/stamina turun sudah {duration} ya. "
+                "Biar saya arahkan lebih pas, paling terasa kapan: setelah aktivitas, pagi hari, atau hampir sepanjang hari?"
             )
         return (
-            "Saya pahami Kak, sering capek bisa dipengaruhi pola tidur, makan, aktivitas, stres, atau kondisi tubuh. "
-            "Capeknya sudah berapa lama, dan paling terasa kapan?"
+            "Saya pahami Kak, stamina turun atau badan sering capek bisa dipengaruhi pola tidur, makan, aktivitas, stres, atau kondisi tubuh. "
+            "Keluhan ini sudah berapa lama, dan paling terasa kapan?"
+        )
+    if need == 'digestive':
+        lower = (raw_text or '').lower()
+        digestive_signs = []
+        if re.search(r'\bmulut\s+pahit\b', lower):
+            digestive_signs.append('mulut pahit')
+        if re.search(r'\bsendawa\b', lower):
+            digestive_signs.append('sering sendawa')
+        if re.search(r'\b(perut\s+)?(begah|kembung|eneg|enek)\b', lower):
+            digestive_signs.append('perut kembung/begah')
+        if re.search(r'\bmual\b', lower):
+            digestive_signs.append('mual')
+        sign_text = f" dengan keluhan {', '.join(digestive_signs)}" if digestive_signs else ''
+        if duration:
+            return (
+                f"Saya pahami Kak, keluhan maag/asam lambung{sign_text} sudah sekitar {duration} ya. "
+                "Biasanya kambuh setelah telat makan, kopi, pedas/asam, stres, atau rebahan setelah makan? Ada sesak, nyeri dada berat, muntah darah, BAB hitam, atau muntah terus tidak Kak?"
+            )
+        return (
+            f"Saya pahami Kak, keluhan maag/asam lambung{sign_text} ya. "
+            "Keluhan ini sudah berapa lama? Biasanya kambuh setelah telat makan, kopi, pedas/asam, stres, atau langsung rebahan setelah makan?"
         )
     if need == 'pegal/linu':
         timing = _pain_timing_label(raw_text)
