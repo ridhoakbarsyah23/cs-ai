@@ -14,7 +14,7 @@ function restartWAStatusPolling(delayMs) {
 function waRetryDescription(base, retryInMs) {
   var retrySeconds = Math.ceil(Number(retryInMs || 0) / 1000);
   if (!retrySeconds) return base;
-  return base + " Percobaan berikutnya sekitar " + retrySeconds + " detik.";
+  return base + "\nPercobaan berikutnya sekitar " + retrySeconds + " detik.";
 }
 
 function loadQRScript(cb) {
@@ -155,7 +155,12 @@ function setWAStatusView(config) {
   
   document.getElementById("wa-status-badge").textContent = config.badge;
   document.getElementById("wa-status-label").textContent = config.title;
-  document.getElementById("wa-status-sub").textContent = config.description;
+  var statusSub = document.getElementById("wa-status-sub");
+  statusSub.textContent = "";
+  String(config.description || "").split("\n").forEach(function (line, index) {
+    if (index) statusSub.appendChild(document.createElement("br"));
+    statusSub.appendChild(document.createTextNode(line));
+  });
   document.getElementById("wa-service-status").textContent = config.service;
   document.getElementById("wa-ai-status").textContent = config.ai;
   updateWALiveClock();

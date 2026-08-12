@@ -5961,6 +5961,11 @@ table {
   min-width: 0;
 }
 
+.wa-modern-copy {
+  min-width: 0;
+  max-width: 760px;
+}
+
 .wa-modern-icon {
   width: 60px;
   height: 60px;
@@ -5980,15 +5985,25 @@ table {
 }
 
 .wa-modern-title {
-  margin: 10px 0 6px;
+  margin: 12px 0 8px;
   font-size: 24px;
-  line-height: 1.25;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .wa-modern-desc {
+  max-width: 680px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
   opacity: .75;
   overflow-wrap: anywhere;
+}
+
+.wa-modern-desc br {
+  content: "";
+  display: block;
+  margin-top: 4px;
 }
 
 .wa-modern-right {
@@ -6108,8 +6123,14 @@ table {
     font-size: 19px;
   }
 
+  .wa-modern-copy,
+  .wa-modern-desc {
+    max-width: 100%;
+  }
+
   .wa-modern-desc {
     font-size: 13px;
+    line-height: 1.55;
   }
 
   .wa-modern-right {
@@ -6768,6 +6789,10 @@ select:invalid {
 @media (min-width: 769px) {
   .wa-modern-left {
     align-items: center;
+  }
+
+  .wa-modern-right {
+    max-width: 230px;
   }
 }
 
@@ -10911,3 +10936,317 @@ input[type="text"], input[type="number"], input[type="search"], input[type="date
   }
 }
 
+
+/* ==========================================================================
+   SEPARATED STYLES FOR FINANCE AND ORDERS CARDS
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   FINANCE CARD (Premium Redesign)
+   -------------------------------------------------------------------------- */
+.finance-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.finance-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; width: 4px; height: 100%;
+  background: linear-gradient(180deg, var(--primary), var(--secondary));
+  opacity: 0.6;
+}
+
+.finance-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  border-color: rgba(34, 211, 182, 0.4);
+}
+
+.finance-card-expanded .payment-proof-body {
+  display: block;
+  animation: slideDown 0.3s ease-out forwards;
+}
+
+.finance-card:not(.finance-card-expanded) .payment-proof-body {
+  display: none;
+}
+
+.finance-confirm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 12px;
+}
+
+.finance-confirm-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.finance-confirm-close {
+  background: none;
+  border: none;
+  font-size: 1.4rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.finance-confirm-message {
+  font-size: 0.95rem;
+  color: var(--text-main);
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+.finance-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.finance-field-label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 500;
+}
+
+/* --------------------------------------------------------------------------
+   ORDER CARD (Premium Redesign)
+   -------------------------------------------------------------------------- */
+.order-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.order-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.06);
+  transform: translateY(-3px);
+}
+
+.order-card-expanded {
+  border-color: var(--primary);
+}
+
+
+/* ==========================================================================
+   ORDER CARD NEW PREMIUM UI (MODERN & EASY TO UNDERSTAND)
+   ========================================================================== */
+.order-card {
+  position: relative;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  overflow: hidden;
+}
+
+.order-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+  transform: translateY(-2px);
+}
+
+.order-header-new {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.order-user-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.order-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.order-customer-name-new {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+
+.order-meta-new {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.order-id-new {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.order-status-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.order-action-container {
+  display: inline-block;
+}
+
+.order-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 20px;
+}
+
+.order-detail-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.order-detail-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.order-detail-value {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.order-qty {
+  color: var(--primary);
+  font-size: 0.9rem;
+  margin-left: 4px;
+}
+
+.order-total-highlight {
+  color: var(--green, #10b981);
+}
+
+.order-collapse-body {
+  display: none;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px dashed var(--border-color);
+  animation: slideDown 0.3s ease-out forwards;
+}
+
+.order-card-expanded .order-collapse-body {
+  display: block;
+}
+
+.order-summary-grid-new {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.order-field-label-new {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.order-address-new, .order-field-value-new, .order-note-value {
+  font-size: 0.95rem;
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+.order-note-strip-new {
+  background: var(--bg-hover);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border-left: 4px solid var(--amber, #f59e0b);
+}
+
+.order-footer-new {
+  margin-top: 16px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.order-expand-indicator {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--text-muted);
+  opacity: 0.5;
+  transition: all 0.3s ease;
+}
+
+.order-card:hover .order-expand-indicator {
+  opacity: 1;
+  color: var(--primary);
+  transform: translateX(-50%) translateY(3px);
+}
+
+.order-card-expanded .order-expand-indicator svg {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 768px) {
+  .order-header-new {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .order-status-actions {
+    align-items: flex-start;
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .order-summary-grid-new {
+    grid-template-columns: 1fr;
+  }
+}

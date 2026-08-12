@@ -40,13 +40,13 @@ function paymentReviewerNoteModal() {
     overlay.id = "payment-note-overlay";
     overlay.className = "ai-confirm-overlay";
     overlay.innerHTML = '<div class="ai-confirm-dialog payment-note-dialog" role="dialog" aria-modal="true">'
-      + '<div class="order-confirm-head">'
-      + '<div class="modal-title order-confirm-title">Tandai Tidak Valid</div>'
-      + '<button class="order-confirm-close" type="button" data-payment-note="cancel" aria-label="Tutup">&times;</button>'
+      + '<div class="finance-confirm-head">'
+      + '<div class="modal-title finance-confirm-title">Tandai Tidak Valid</div>'
+      + '<button class="finance-confirm-close" type="button" data-payment-note="cancel" aria-label="Tutup">&times;</button>'
       + '</div>'
-      + '<p class="order-confirm-message">Tambahkan catatan singkat agar CS tahu alasan bukti pembayaran ditolak.</p>'
+      + '<p class="finance-confirm-message">Tambahkan catatan singkat agar CS tahu alasan bukti pembayaran ditolak.</p>'
       + '<textarea class="input payment-note-input" rows="4" placeholder="Contoh: nominal tidak sesuai, rekening tujuan salah, atau gambar kurang jelas"></textarea>'
-      + '<div class="order-confirm-actions">'
+      + '<div class="finance-confirm-actions">'
       + '<button class="btn btn-ghost" type="button" data-payment-note="cancel">Batal</button>'
       + '<button class="btn btn-danger" type="button" data-payment-note="save">Tandai Tidak Valid</button>'
       + '</div>'
@@ -98,13 +98,13 @@ function paymentConfirmStatusChange(status) {
     overlay.id = "payment-confirm-overlay";
     overlay.className = "ai-confirm-overlay";
     overlay.innerHTML = '<div class="ai-confirm-dialog payment-note-dialog" role="dialog" aria-modal="true">'
-      + '<div class="order-confirm-head">'
-      + '<div class="modal-title order-confirm-title">Konfirmasi Validasi</div>'
-      + '<button class="order-confirm-close" type="button" data-payment-confirm="no" aria-label="Tutup">&times;</button>'
+      + '<div class="finance-confirm-head">'
+      + '<div class="modal-title finance-confirm-title">Konfirmasi Validasi</div>'
+      + '<button class="finance-confirm-close" type="button" data-payment-confirm="no" aria-label="Tutup">&times;</button>'
       + '</div>'
-      + '<p class="order-confirm-message">Ubah status pembayaran menjadi <strong>' + paymentSafeText(label) + '</strong>?</p>'
-      + '<p class="order-confirm-message">' + paymentSafeText(paymentStatusConfirmMessage(status)) + '</p>'
-      + '<div class="order-confirm-actions">'
+      + '<p class="finance-confirm-message">Ubah status pembayaran menjadi <strong>' + paymentSafeText(label) + '</strong>?</p>'
+      + '<p class="finance-confirm-message">' + paymentSafeText(paymentStatusConfirmMessage(status)) + '</p>'
+      + '<div class="finance-confirm-actions">'
       + '<button class="btn btn-ghost" type="button" data-payment-confirm="no">Batal</button>'
       + '<button class="btn ' + (isDanger ? 'btn-danger' : 'btn-primary') + '" type="button" data-payment-confirm="yes">Ya, lanjutkan</button>'
       + '</div>'
@@ -153,8 +153,8 @@ function togglePaymentProofCard(id) {
   var key = String(id);
   var card = document.querySelector('[data-payment-proof-id="' + key + '"]');
   if (!card) return;
-  var expanded = !card.classList.contains('payment-proof-expanded');
-  card.classList.toggle('payment-proof-expanded', expanded);
+  var expanded = !card.classList.contains('finance-card-expanded');
+  card.classList.toggle('finance-card-expanded', expanded);
   if (expanded) paymentNotificationState.expandedIds.add(key);
   else paymentNotificationState.expandedIds.delete(key);
   var button = card.querySelector('[data-payment-proof-toggle]');
@@ -337,15 +337,33 @@ async function loadPaymentProofs(status, tabEl, page) {
   if (!list) return;
   list.innerHTML = "";
 
+  function formatDateTime(str) {
+    if (!str || str === "-") return "-";
+    var isoStr = str.replace(" ", "T");
+    if (isoStr.length === 19 && !isoStr.endsWith("Z")) isoStr += "Z";
+    var d = new Date(isoStr);
+    if (isNaN(d.getTime())) return str;
+    var formatter = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    var parts = formatter.formatToParts(d), p = {};
+    parts.forEach(part => { p[part.type] = part.value; });
+    if (p.day && p.month && p.year && p.hour && p.minute) {
+      return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute} WIB`;
+    }
+    return formatter.format(d).replace(/\//g, '-').replace(/\./g, ':').replace(',', '') + " WIB";
+  }
+
   proofs.forEach(function (p) {
     var div = document.createElement("div");
     var expanded = p.status === "pending" || paymentNotificationState.expandedIds.has(String(p.id));
-    div.className = "order-card finance-proof-card" + (expanded ? " payment-proof-expanded" : "");
+    div.className = "finance-card" + (expanded ? " finance-card-expanded" : "");
     div.setAttribute("data-payment-proof-id", p.id);
     div.innerHTML = '<div class="payment-proof-head">'
       + '<div class="payment-proof-title">'
       + paymentProofOrderLabel(p)
-      + '<span class="payment-proof-date">' + paymentSafeText(p.created_at || "-") + '</span>'
+      + '<span class="payment-proof-date">' + paymentSafeText(formatDateTime(p.created_at)) + '</span>'
       + '</div>'
       + '<div class="payment-proof-status">' + paymentProofBadge(p.status) + '<button class="btn btn-ghost btn-xs payment-proof-toggle" type="button" data-payment-proof-toggle="' + paymentSafeText(p.id) + '">' + (expanded ? 'Sembunyikan' : 'Lihat Detail') + '</button></div>'
       + '</div>'
@@ -363,10 +381,10 @@ async function loadPaymentProofs(status, tabEl, page) {
       + '</div>'
       + '<div class="payment-proof-detail">'
       + '<div class="payment-detail-grid">'
-      + '<div class="payment-info-tile"><div class="order-field-label">Customer</div><div class="payment-main-text">' + paymentSafeText(p.user_name || "Unknown") + '</div><div class="payment-sub-text">' + paymentSafeText(p.user_number || "-") + '</div></div>'
-      + '<div class="payment-info-tile"><div class="order-field-label">HP</div><div class="payment-main-text">' + paymentSafeText(p.phone || "-") + '</div></div>'
-      + '<div class="payment-info-tile"><div class="order-field-label">Produk</div><div class="payment-main-text">' + paymentSafeText(p.product || "-") + '</div><div class="payment-total">' + paymentSafeText(p.total || "-") + '</div></div>'
-      + '<div class="payment-info-tile"><div class="order-field-label">Order</div><div class="payment-main-text">' + (p.order_id ? "#" + paymentSafeText(p.public_order_id || p.order_id) : "Belum otomatis cocok") + '</div><div class="payment-sub-text">Status: ' + paymentSafeText(p.order_status || "-") + '</div></div>'
+      + '<div class="payment-info-tile"><div class="finance-field-label">Customer</div><div class="payment-main-text">' + paymentSafeText(p.user_name || "Unknown") + '</div><div class="payment-sub-text">' + paymentSafeText(p.user_number || "-") + '</div></div>'
+      + '<div class="payment-info-tile"><div class="finance-field-label">HP</div><div class="payment-main-text">' + paymentSafeText(p.phone || "-") + '</div></div>'
+      + '<div class="payment-info-tile"><div class="finance-field-label">Produk</div><div class="payment-main-text">' + paymentSafeText(p.product || "-") + '</div><div class="payment-total">' + paymentSafeText(p.total || "-") + '</div></div>'
+      + '<div class="payment-info-tile"><div class="finance-field-label">Order</div><div class="payment-main-text">' + (p.order_id ? "#" + paymentSafeText(p.public_order_id || p.order_id) : "Belum otomatis cocok") + '</div><div class="payment-sub-text">Status: ' + paymentSafeText(p.order_status || "-") + '</div></div>'
       + '</div>'
       + (p.caption ? '<div class="payment-caption"><span>Sumber</span><strong>' + paymentSafeText(p.caption) + '</strong></div>' : "")
       + (p.reviewer_note ? '<div class="payment-review-note"><span>Catatan Review</span><strong>' + paymentSafeText(p.reviewer_note) + '</strong></div>' : "")

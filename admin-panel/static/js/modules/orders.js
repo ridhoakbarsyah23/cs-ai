@@ -764,6 +764,24 @@ async function loadOrders(status, tabEl, page){
   var list = document.getElementById("orders-list");
   window.currentOrders = orders;
   list.innerHTML = "";
+  function formatDateTime(str) {
+    if (!str || str === "-") return "-";
+    var isoStr = str.replace(" ", "T");
+    if (isoStr.length === 19 && !isoStr.endsWith("Z")) isoStr += "Z";
+    var d = new Date(isoStr);
+    if (isNaN(d.getTime())) return str;
+    var formatter = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    var parts = formatter.formatToParts(d), p = {};
+    parts.forEach(part => { p[part.type] = part.value; });
+    if (p.day && p.month && p.year && p.hour && p.minute) {
+      return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute} WIB`;
+    }
+    return formatter.format(d).replace(/\//g, '-').replace(/\./g, ':').replace(',', '') + " WIB";
+  }
+
   orders.forEach(function(o){
     var displayId = o.public_order_id || o.id;
     var statusBadges = {new:'<span class="badge badge-blue">Baru</span>', process:'<span class="badge badge-amber">Proses</span>', done:'<span class="badge badge-green">Selesai</span>', cancelled:'<span class="badge badge-red">Batal</span>'};
@@ -781,27 +799,34 @@ async function loadOrders(status, tabEl, page){
     div.setAttribute("data-order-card-id", o.id);
     var isExpanded = orderNotificationState.expandedIds.has(String(o.id));
     if (isExpanded) div.classList.add("order-card-expanded");
-    div.innerHTML = '<div class="order-header">'
-      + '<div class="order-title-block">'
-      + '<div class="order-title-row"><span class="order-id">#'+orderSafeText(displayId)+'</span><strong class="order-customer-name">'+orderSafeText(o.user_name || "Unknown")+'</strong></div>'
-      + '<div class="order-meta">'+orderSafeText(o.timestamp || "-")+'</div>'
+    div.innerHTML = '<div class="order-header-new">'
+      + '<div class="order-user-info">'
+      + '<div class="order-avatar">' + orderSafeText(o.user_name ? o.user_name.charAt(0).toUpperCase() : "?") + '</div>'
+      + '<div>'
+      + '<div class="order-customer-name-new">'+orderSafeText(o.user_name || "Unknown")+'</div>'
+      + '<div class="order-meta-new"><span class="order-id-new">#'+orderSafeText(displayId)+'</span> &bull; '+orderSafeText(formatDateTime(o.timestamp))+'</div>'
       + '</div>'
-      + '<div class="order-status-row"><span class="badge '+(o.payment_status === 'paid' ? 'badge-green' : 'badge-amber')+'">'+orderSafeText(orderPaymentStatusLabel(o.payment_status || "unpaid"))+'</span><div id="oa-'+o.id+'" style="display:inline-block; margin-left:10px;"></div></div>'
       + '</div>'
-      + '<div class="order-compact-row">'
-      + '<div><span>Produk</span><strong>'+orderSafeText(o.product || "-")+' x'+orderSafeText(o.quantity || 1)+'</strong></div>'
-      + '<div><span>Total Bayar</span><strong class="order-total-inline">'+orderSafeText(o.total || "-")+'</strong></div>'
-      + '<div><span>WA</span><strong>'+orderSafeText(o.user_number || "-")+'</strong></div>'
+      + '<div class="order-status-actions">'
+      + '<span class="badge '+(o.payment_status === 'paid' ? 'badge-green' : 'badge-amber')+'">'+orderSafeText(orderPaymentStatusLabel(o.payment_status || "unpaid"))+'</span>'
+      + '<div id="oa-'+o.id+'" class="order-action-container"></div>'
+      + '</div>'
+      + '</div>'
+      + '<div class="order-details-grid">'
+      + '<div class="order-detail-item"><div class="order-detail-label">Produk</div><div class="order-detail-value">'+orderSafeText(o.product || "-")+' <span class="order-qty">x'+orderSafeText(o.quantity || 1)+'</span></div></div>'
+      + '<div class="order-detail-item"><div class="order-detail-label">Total Bayar</div><div class="order-detail-value order-total-highlight">'+orderSafeText(o.total || "-")+'</div></div>'
+      + '<div class="order-detail-item"><div class="order-detail-label">WhatsApp</div><div class="order-detail-value">'+orderSafeText(o.user_number || "-")+'</div></div>'
       + '</div>'
       + '<div class="order-collapse-body">'
-      + '<div class="order-summary-grid">'
-      + '<div class="order-info-tile order-address-tile'+addressTileClass+'"><div class="order-field-label">Alamat Kirim</div><div class="order-address">'+orderSafeText(o.address || "-")+'</div></div>'
-      + phoneDetailTile
+      + '<div class="order-summary-grid-new">'
+      + '<div class="order-info-tile-new order-address-tile-new'+addressTileClass+'"><div class="order-field-label-new">Alamat Kirim</div><div class="order-address-new">'+orderSafeText(o.address || "-")+'</div></div>'
+      + (phoneDetailTile ? phoneDetailTile.replace('order-info-tile', 'order-info-tile-new').replace('order-field-label', 'order-field-label-new').replace('order-field-value', 'order-field-value-new') : '')
       + '</div>'
-      + (cleanOrderDisplayValue(o.notes) ? '<div class="order-note-strip"><span>Detail customer</span><strong>'+orderSafeText(o.notes)+'</strong></div>' : "")
+      + (cleanOrderDisplayValue(o.notes) ? '<div class="order-note-strip-new"><div class="order-field-label-new">Catatan Customer</div><div class="order-note-value">'+orderSafeText(o.notes)+'</div></div>' : "")
       + renderOrderAudit(o)
+      + (o.last_status_notified_at ? '<div class="order-footer-new"><div class="order-notified-new">Resi terakhir dikirim: '+orderSafeText(o.last_status_notified_at)+'</div></div>' : '')
       + '</div>'
-      + (o.last_status_notified_at ? '<div class="order-footer"><div class="order-notified">Resi terakhir dikirim: '+orderSafeText(o.last_status_notified_at)+'</div></div>' : '');
+      + '<div class="order-expand-indicator"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></div>';
     list.appendChild(div);
     div.onclick = function(event){
       if (event.target.closest("button, a, input, select, textarea, label, .media-thumb")) return;

@@ -247,11 +247,41 @@ function renderLeadSummary(host, data) {
   host.innerHTML = customerHtml;
 }
 
+function formatLeadDateTime(str) {
+  if (!str || str === "-") return "-";
+  var isoStr = str.replace(" ", "T");
+  if (isoStr.length === 19 && !isoStr.endsWith("Z")) {
+    isoStr += "Z";
+  }
+  var d = new Date(isoStr);
+  if (isNaN(d.getTime())) return str;
+
+  var formatter = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  
+  var parts = formatter.formatToParts(d);
+  var p = {};
+  parts.forEach(part => { p[part.type] = part.value; });
+  
+  if (p.day && p.month && p.year && p.hour && p.minute) {
+    return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute} WIB`;
+  }
+  
+  return formatter.format(d).replace(/\//g, '-').replace(/\./g, ':').replace(',', '') + " WIB";
+}
+
 function renderLeadCard(item) {
   var number = item.user_number || '';
   return '<article class="lead-card lead-card-history">'
     + '<div class="lead-card-head">'
-    + '<div class="lead-identity"><strong>' + leadSafe(number) + '</strong><span>' + leadSafe(item.last_activity || '-') + ' - ' + leadSafe(item.message_count || 0) + ' chat</span></div>'
+    + '<div class="lead-identity"><strong>' + leadSafe(number) + '</strong><span>' + leadSafe(formatLeadDateTime(item.last_activity)) + ' - ' + leadSafe(item.message_count || 0) + ' chat</span></div>'
     + '<div class="lead-badges"><a class="btn btn-ghost btn-sm lead-wa-btn" href="' + leadSafe(leadWaLink(number)) + '" target="_blank" rel="noopener" style="margin:0;padding:2px 8px;font-size:12px;">Hubungi</a></div>'
     + '</div>'
     + '<div class="lead-context"><span>Ringkasan</span><p>' + leadSafe(item.summary || '-') + '</p></div>'
