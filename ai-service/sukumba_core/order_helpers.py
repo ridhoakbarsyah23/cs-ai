@@ -40,8 +40,12 @@ def is_payment_method_question(raw_text):
     has_payment = re.search(r'\b(cod|tf|transfer|trf|bayar|bayaran|bayar\s+di\s+tempat|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b', lower)
     if not has_payment:
         return False
+    has_question_style = '?' in lower or re.search(
+        r'\b(bisa|boleh|minta|mintak|kirim|kirimkan|share|tersedia|ada|support|pakai|menerima|terima|pembayaran|bayar|untuk|kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|gimana|bagaimana|gmn|gmna|baik|ok|oke|siap|iya|ya|segera|nanti|besok|akan|sudah|udah|mau)\b',
+        lower,
+    )
     return bool(
-        re.search(r'\b(bisa|boleh|minta|mintak|kirim|kirimkan|share|tersedia|ada|support|pakai|menerima|terima|pembayaran|bayar|untuk|kemana|ke\s*mana|mana|tujuan|nomor|norek|rekening|rek|baik|ok|oke|siap|iya|ya|segera|nanti|besok|akan|sudah|udah|mau)\b', lower)
+        has_question_style
         or re.fullmatch(r'((untuk|mau)\s+)?(cod|tf|transfer|trf|bayar|pembayaran|cod bisa|tf bisa|transfer bisa)( kak)?', lower)
     )
 

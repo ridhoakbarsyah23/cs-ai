@@ -89,6 +89,14 @@ class OrderRoutingRegressionTest(unittest.TestCase):
                 self.assertIn("boleh pilih paket 1 box atau 2 box", content)
                 self.assertNotIn("pilihan paket: 2 box", payload["_meta"]["summary"])
 
+    def test_cod_question_does_not_crash_product_fallback(self):
+        payload = self.ask("Kalau COD gimana kak?")
+        content = payload["choices"][0]["message"]["content"]
+
+        self.assertEqual(payload["_meta"]["intent"], "payment_info")
+        self.assertIn("Bisa COD", content)
+        self.assertNotIn("error", content.lower())
+
     def test_norek_question_returns_transfer_account(self):
         payload = self.ask("baik kak, boleh minta norek nya")
         content = payload["choices"][0]["message"]["content"]

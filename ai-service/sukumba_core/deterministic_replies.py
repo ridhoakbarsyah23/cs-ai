@@ -3,7 +3,13 @@
 import html
 import re
 
-from .product_helpers import age_eligibility_reply, is_age_eligibility_question, is_specific_box_price_question
+from .product_helpers import (
+    age_eligibility_reply,
+    health_safety_reply,
+    is_age_eligibility_question,
+    is_health_safety_question,
+    is_specific_box_price_question,
+)
 from dataclasses import dataclass
 from typing import Callable
 

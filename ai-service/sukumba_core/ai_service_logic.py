@@ -1115,6 +1115,8 @@ def syifa_template_router(raw_text, history=None, profile=None):
         build_conversation_state=build_conversation_state,
         is_package_choice_request=is_package_choice_request,
         is_package_recommendation_request=is_package_recommendation_request,
+        is_payment_method_question=is_payment_method_question,
+        payment_method_reply=payment_method_reply,
         is_product_context_active=is_product_context_active,
         package_choice_reply=package_choice_reply,
         package_recommendation_reply=package_recommendation_reply,

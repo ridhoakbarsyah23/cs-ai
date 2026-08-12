@@ -109,6 +109,8 @@ class SyifaRouterDeps:
     build_conversation_state: Callable
     is_package_choice_request: Callable
     is_package_recommendation_request: Callable
+    is_payment_method_question: Callable
+    payment_method_reply: Callable
     is_product_context_active: Callable
     package_choice_reply: Callable
     package_recommendation_reply: Callable
@@ -174,6 +176,19 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
         and re.search(r'\b(kirim|pengiriman|sampai|paket|barang|pesanan|dikirim)\b', lower)
     )
     wants_testimony = is_testimonial_request(lower)
+
+    if deps.is_payment_method_question(lower):
+        return (
+            deps.payment_method_reply(raw_text),
+            'payment_info',
+            'syifa_payment_method_template',
+            {
+                'active_flow': 'order',
+                'active_stage': 'payment_info',
+                'last_offer_type': 'payment_info',
+                'state_confidence': 'high',
+            }
+        )
 
     if is_specific_box_price_question(lower):
         if re.search(r'\b(2|dua)\s*(box|bok|paket)\b', lower):
