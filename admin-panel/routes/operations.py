@@ -1060,6 +1060,10 @@ def update_order(order_id):
         fulfillment_status = _valid_status(data.get('fulfillment_status'), FULFILLMENT_STATUSES, current['fulfillment_status'] or 'pending')
         shipped_at = _clean_order_field(data.get('shipped_at'), 40) or current['shipped_at'] or ''
         delivered_at = _clean_order_field(data.get('delivered_at'), 40) or current['delivered_at'] or ''
+        courier = _clean_order_field(data.get('courier'), 40) if 'courier' in data else (current['courier'] or '')
+        shipping_service = _clean_order_field(data.get('shipping_service'), 40) if 'shipping_service' in data else (current['shipping_service'] or '')
+        tracking_number = _clean_order_field(data.get('tracking_number'), 80) if 'tracking_number' in data else (current['tracking_number'] or '')
+        admin_note = _clean_order_field(data.get('admin_note'), 500) if 'admin_note' in data else (current['admin_note'] or '')
         if fulfillment_status == 'shipped' and not shipped_at:
             shipped_at = now
         if fulfillment_status == 'delivered' and not delivered_at:
@@ -1069,9 +1073,8 @@ def update_order(order_id):
                      shipped_at=?, delivered_at=?, admin_note=?, updated_at=?
                      WHERE id=?""",
                   (status, payment_status, payment_method, fulfillment_status,
-                   _clean_order_field(data.get('courier'), 40), _clean_order_field(data.get('shipping_service'), 40),
-                   _clean_order_field(data.get('tracking_number'), 80), shipped_at, delivered_at,
-                   _clean_order_field(data.get('admin_note'), 500), now, order_id))
+                   courier, shipping_service, tracking_number, shipped_at, delivered_at,
+                   admin_note, now, order_id))
     return jsonify({'success': True})
 
 
