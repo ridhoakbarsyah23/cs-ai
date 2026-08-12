@@ -75,6 +75,16 @@ const {
 
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 menit
 const AUTH_DIR = path.join(__dirname, 'auth_info_baileys');
+const RETRYABLE_SEND_ERROR_PATTERN = /\b(Connection Closed|sendMessage timeout|Timed Out|ETIMEDOUT|ECONNRESET|WebSocket Error|Precondition Required)\b/i;
+const PENDING_REPLY_MAX_ATTEMPTS = Math.max(1, parseInt(process.env.WA_PENDING_REPLY_MAX_ATTEMPTS || '3', 10) || 3);
+const PENDING_REPLY_RETRY_DELAYS_MS = String(process.env.WA_PENDING_REPLY_RETRY_DELAYS_MS || '5000,15000,45000')
+  .split(',')
+  .map(value => parseInt(value.trim(), 10))
+  .filter(value => Number.isFinite(value) && value > 0);
+const pendingReplyQueue = [];
+let pendingReplyDrainTimer = null;
+let pendingReplyDrainRunning = false;
+
 
 function setWAStatus(status, detail = '') {
   waStatus = status;
@@ -82,6 +92,112 @@ function setWAStatus(status, detail = '') {
   waStatusUpdatedAt = new Date().toISOString();
 }
 
+function isRetryableSendFailure(errorText = '') {
+  return RETRYABLE_SEND_ERROR_PATTERN.test(String(errorText || ''));
+}
+
+function pendingReplyRetryDelayMs(attempt) {
+  const index = Math.max(0, Math.min(attempt - 1, PENDING_REPLY_RETRY_DELAYS_MS.length - 1));
+  return PENDING_REPLY_RETRY_DELAYS_MS[index] || 5000;
+}
+
+function schedulePendingReplyDrain(delayMs = 0) {
+  if (pendingReplyDrainTimer) clearTimeout(pendingReplyDrainTimer);
+  pendingReplyDrainTimer = setTimeout(() => {
+    pendingReplyDrainTimer = null;
+    drainPendingReplyQueue().catch(error => log('ERROR', `Pending reply drain error: ${error.message}`));
+  }, Math.max(0, delayMs));
+}
+
+function enqueuePendingReply({ from, senderNumber, chatId, runId, messageId, text, reason, attempt = 0 }) {
+  const cleanText = String(text || '').trim();
+  if (!from || !cleanText) return;
+  const duplicate = pendingReplyQueue.some(item => item.from === from && item.text === cleanText && item.messageId === messageId);
+  if (duplicate) return;
+  const item = {
+    from,
+    senderNumber,
+    chatId,
+    runId,
+    messageId,
+    text: cleanText,
+    reason: String(reason || 'send_failed'),
+    attempt,
+    createdAt: Date.now(),
+    nextAttemptAt: Date.now() + pendingReplyRetryDelayMs(attempt + 1)
+  };
+  pendingReplyQueue.push(item);
+  logEvent('reply_retry_queued', {
+    userNumber: senderNumber,
+    chatId,
+    runId,
+    messageId,
+    attempt: item.attempt + 1,
+    queueSize: pendingReplyQueue.length,
+    reason: item.reason
+  });
+  schedulePendingReplyDrain(item.nextAttemptAt - Date.now());
+}
+
+async function drainPendingReplyQueue() {
+  if (pendingReplyDrainRunning) return;
+  if (!pendingReplyQueue.length) return;
+  if (!sock || !isReady) {
+    schedulePendingReplyDrain(5000);
+    return;
+  }
+  pendingReplyDrainRunning = true;
+  try {
+    const now = Date.now();
+    let nextDueInMs = null;
+    for (let index = 0; index < pendingReplyQueue.length; index += 1) {
+      const item = pendingReplyQueue[index];
+      if (!item || item.nextAttemptAt > now) {
+        if (item) {
+          const dueIn = item.nextAttemptAt - now;
+          nextDueInMs = nextDueInMs === null ? dueIn : Math.min(nextDueInMs, dueIn);
+        }
+        continue;
+      }
+      item.attempt += 1;
+      log('INFO', `Retry pending reply ${item.senderNumber || cleanNumber(item.from)} attempt=${item.attempt}/${PENDING_REPLY_MAX_ATTEMPTS} chat=${item.chatId}`);
+      const result = await sendMessageWithDelay(sock, item.from, { text: item.text }, { skipDelay: true, skipQuoted: true, skipAlternateSend: true });
+      if (result) {
+        pendingReplyQueue.splice(index, 1);
+        index -= 1;
+        await saveHistory(item.senderNumber, 'assistant', item.text);
+        logEvent('reply_retry_sent', {
+          userNumber: item.senderNumber,
+          chatId: item.chatId,
+          runId: item.runId,
+          messageId: item.messageId,
+          attempt: item.attempt,
+          queueSize: pendingReplyQueue.length
+        });
+        continue;
+      }
+      if (item.attempt >= PENDING_REPLY_MAX_ATTEMPTS) {
+        pendingReplyQueue.splice(index, 1);
+        index -= 1;
+        logEvent('reply_failed_permanent', {
+          userNumber: item.senderNumber,
+          chatId: item.chatId,
+          runId: item.runId,
+          messageId: item.messageId,
+          attempts: item.attempt,
+          reason: item.reason
+        });
+        continue;
+      }
+      item.nextAttemptAt = Date.now() + pendingReplyRetryDelayMs(item.attempt + 1);
+      const dueIn = item.nextAttemptAt - Date.now();
+      nextDueInMs = nextDueInMs === null ? dueIn : Math.min(nextDueInMs, dueIn);
+    }
+    if (pendingReplyQueue.length) schedulePendingReplyDrain(nextDueInMs === null ? 5000 : nextDueInMs);
+  } finally {
+    pendingReplyDrainRunning = false;
+  }
+}
 
 function clearConnectionTimers() {
   if (reconnectTimer) {
@@ -1783,15 +1899,47 @@ async function processDebouncedBatch({ debounceBatch }) {
         debounceGuard: guard
       });
       if (sent.length) await saveHistory(senderNumber, 'assistant', sent.map(item => item.text).join('\n.\n'));
-      logEvent('reply_sent', {
-        userNumber: senderNumber,
-        chatId: debounceBatch.chatId,
-        runId: debounceBatch.runId,
-        messageId: combinedMessageId,
-        intent: aiMeta.intent,
-        agent: aiMeta.agent,
-        bubbles: sent.length
-      });
+      const failedBubbles = Array.isArray(sent.failedBubbles) ? sent.failedBubbles : [];
+      const retryableFailedBubbles = failedBubbles.filter(item => isRetryableSendFailure(item.reason));
+      if (retryableFailedBubbles.length) {
+        for (const failedBubble of retryableFailedBubbles) {
+          enqueuePendingReply({
+            from,
+            senderNumber,
+            chatId: debounceBatch.chatId,
+            runId: debounceBatch.runId,
+            messageId: combinedMessageId,
+            text: failedBubble.text,
+            reason: failedBubble.reason || 'debounced_ai_send_failed'
+          });
+        }
+      }
+      if (sent.length) {
+        logEvent('reply_sent', {
+          userNumber: senderNumber,
+          chatId: debounceBatch.chatId,
+          runId: debounceBatch.runId,
+          messageId: combinedMessageId,
+          intent: aiMeta.intent,
+          agent: aiMeta.agent,
+          bubbles: sent.length,
+          failedBubbles: failedBubbles.length,
+          queuedBubbles: retryableFailedBubbles.length
+        });
+      } else {
+        logEvent('reply_failed', {
+          userNumber: senderNumber,
+          chatId: debounceBatch.chatId,
+          runId: debounceBatch.runId,
+          messageId: combinedMessageId,
+          intent: aiMeta.intent,
+          agent: aiMeta.agent,
+          expectedBubbles: sent.expectedBubbles || aiBubbles.length,
+          failedBubbles: failedBubbles.length,
+          queuedBubbles: retryableFailedBubbles.length,
+          reason: failedBubbles[0]?.reason || 'send_failed'
+        });
+      }
 
       if (aiMeta.start_order) {
         const prefill = aiMeta.order_prefill || {};
@@ -2092,6 +2240,7 @@ async function connectToWhatsApp() {
         if (generation !== connectionGeneration || sock !== currentSock) return;
         isReady = true;
         setWAStatus('connected', 'ready');
+        schedulePendingReplyDrain(0);
       }, 5000);
     }
     if (connection === 'close') {
@@ -2156,6 +2305,7 @@ app.get('/wa-status', requireInternalAuth, (req, res) => res.json({
   hasQR: lastQR !== null,
   hasSocket: !!sock,
   reconnecting: !!reconnectTimer,
+  pendingReplyQueue: pendingReplyQueue.length,
   retryInMs: reconnectDueAt ? Math.max(0, reconnectDueAt - Date.now()) : 0,
   lastDisconnectCode,
   connectedUser

@@ -417,6 +417,7 @@ async function sendDebouncedReplySequence(sockRef, from, senderNumber, bubbles, 
   const fastFirstReply = Boolean(options.fastFirstReply);
   const sendOptions = { ...(options.sendOptions || {}), skipDelay: true };
   const sent = [];
+  const failed = [];
   const cleanBubbles = (bubbles || []).map(part => String(part || '').trim()).filter(Boolean).filter(part => part !== '.');
 
   for (let index = 0; index < cleanBubbles.length; index += 1) {
@@ -460,8 +461,17 @@ async function sendDebouncedReplySequence(sockRef, from, senderNumber, bubbles, 
     }
     const result = await sendMessageWithDelay(sockRef, from, { text: cleanBubbles[index] }, bubbleSendOptions);
     if (!result) {
+      const errorSummary = sendMessageWithDelay.lastErrorSummary || 'send_failed';
       log('WARN', `Debounce reply bubble gagal terkirim ${senderNumber} ${index + 1}/${cleanBubbles.length} sequence=${sequence.sequenceId}`);
-      continue;
+      for (let failedIndex = index; failedIndex < cleanBubbles.length; failedIndex += 1) {
+        failed.push({
+          text: cleanBubbles[failedIndex],
+          index: failedIndex,
+          total: cleanBubbles.length,
+          reason: errorSummary
+        });
+      }
+      break;
     }
     markRecentReplyTextSent(chatId, cleanBubbles[index]);
     sequence.firstSent = true;
@@ -471,6 +481,8 @@ async function sendDebouncedReplySequence(sockRef, from, senderNumber, bubbles, 
   }
 
   await sendPresenceWithLog(sockRef, from, 'paused', chatId, senderNumber);
+  sent.failedBubbles = failed;
+  sent.expectedBubbles = cleanBubbles.length;
   return sent;
 }
 
@@ -1868,6 +1880,7 @@ function quotedMessageForMessage(from, msg) {
 }
 
 async function sendMessageWithDelay(sock, from, message, options = {}) {
+  sendMessageWithDelay.lastErrorSummary = '';
   if (!sock) throw new Error('WA socket belum tersedia');
 
   const isCustomer = isDirectCustomerJid(from);
@@ -1970,7 +1983,9 @@ async function sendMessageWithDelay(sock, from, message, options = {}) {
       delete retryOptions.quoted;
       return sendMessageWithDelay(sock, from, message, retryOptions);
     }
-    log('ERROR', `Gagal kirim balasan ke ${cleanNumber(from)}: ${summarizeBaileysError(e)}`);
+    const errorSummary = summarizeBaileysError(e);
+    sendMessageWithDelay.lastErrorSummary = errorSummary;
+    log('ERROR', `Gagal kirim balasan ke ${cleanNumber(from)}: ${errorSummary}`);
     return null;
   }
 }
