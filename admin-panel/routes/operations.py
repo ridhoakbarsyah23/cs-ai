@@ -1738,8 +1738,20 @@ def get_analytics():
         c.execute("""SELECT user_number, COUNT(*) as count FROM conversation_history
                      WHERE role='user' GROUP BY user_number ORDER BY count DESC LIMIT 5""")
         top_users = [{'number': r[0], 'count': r[1]} for r in c.fetchall()]
-    return jsonify({'total': total, 'today': today_count, 'unique_users': unique_users,
-                    'daily': daily, 'top_users': top_users})
+
+        # Tambahan metrik bisnis
+        c.execute("SELECT COUNT(*) FROM leads")
+        total_leads = c.fetchone()[0]
+        c.execute("SELECT COUNT(*) FROM closings")
+        total_closings = c.fetchone()[0]
+        c.execute("SELECT COUNT(*) FROM human_handoffs")
+        total_handoffs = c.fetchone()[0]
+
+    return jsonify({
+        'total': total, 'today': today_count, 'unique_users': unique_users,
+        'daily': daily, 'top_users': top_users,
+        'total_leads': total_leads, 'total_closings': total_closings, 'total_handoffs': total_handoffs
+    })
 
 
 @operations_bp.route('/api/logs', methods=['GET'])

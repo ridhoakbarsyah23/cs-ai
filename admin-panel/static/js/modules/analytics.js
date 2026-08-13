@@ -10,6 +10,17 @@ async function loadAnalytics(){
     document.getElementById("stat-total").textContent = data.total;
     document.getElementById("stat-today").textContent = data.today;
     document.getElementById("stat-users").textContent = data.unique_users;
+
+    // Metrik Bisnis
+    if (document.getElementById("stat-closings")) {
+      document.getElementById("stat-closings").textContent = data.total_closings;
+      var conversionRate = data.total_leads > 0 ? ((data.total_closings / data.total_leads) * 100).toFixed(1) : 0;
+      document.getElementById("stat-conversion-rate").textContent = conversionRate + "% Konversi";
+    }
+    if (document.getElementById("stat-handoffs")) {
+      document.getElementById("stat-handoffs").textContent = data.total_handoffs;
+    }
+
     var medals = ["🥇","🥈","🥉","4️⃣","5️⃣"];
     var el = document.getElementById("top-users");
     if(!data.top_users.length){ el.innerHTML = '<div style="color:var(--text3);font-size:13px;text-align:center;padding:20px">Belum ada data</div>'; return; }
