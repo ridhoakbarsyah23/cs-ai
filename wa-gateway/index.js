@@ -139,6 +139,26 @@ function enqueuePendingReply({ from, senderNumber, chatId, runId, messageId, tex
   schedulePendingReplyDrain(item.nextAttemptAt - Date.now());
 }
 
+async function sendDebouncedReplySequenceWithRetry(sockRef, from, senderNumber, bubbles, options = {}) {
+  const sent = await sendDebouncedReplySequence(sockRef, from, senderNumber, bubbles, options);
+  const failedBubbles = Array.isArray(sent.failedBubbles) ? sent.failedBubbles : [];
+  const retryableFailedBubbles = failedBubbles.filter(item => isRetryableSendFailure(item.reason));
+  if (retryableFailedBubbles.length) {
+    for (const failedBubble of retryableFailedBubbles) {
+      enqueuePendingReply({
+        from,
+        senderNumber,
+        chatId: options.chatId,
+        runId: options.sequence?.runId,
+        messageId: options.debounceGuard?.messageId || options.messageId || '',
+        text: failedBubble.text,
+        reason: failedBubble.reason || 'debounced_send_failed'
+      });
+    }
+  }
+  return sent;
+}
+
 async function drainPendingReplyQueue() {
   if (pendingReplyDrainRunning) return;
   if (!pendingReplyQueue.length) return;
@@ -1284,7 +1304,7 @@ async function processDebouncedBatch({ debounceBatch }) {
     if (isGeneralQuestionStart(combinedText)) {
       const reply = generalQuestionStartReply();
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-      await sendDebouncedReplySequence(sock, from, senderNumber, [reply], {
+      await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, [reply], {
         chatId: debounceBatch.chatId,
         sequence,
         mode: 'template',
@@ -1296,13 +1316,21 @@ async function processDebouncedBatch({ debounceBatch }) {
     }
 
     const orderSeedFields = structuredOrderPartialFields(from);
+    const activeOrderStep = String(orderSessions[from]?.step || '');
+    if (activeOrderStep === 'confirm' || activeOrderStep === 'revision_confirm') {
+      await handleOrderFlow(from, combinedText, sock, senderNumber);
+      return true;
+    }
+    if (await handleStructuredOrderForm(from, combinedText, sock, senderNumber)) {
+      return true;
+    }
     if (looksLikeIncomingOrderData(combinedText, orderSeedFields)) {
       log('INFO', `Order status lookup skipped for ${senderNumber}: incoming message looks like current order data`);
     }
     const orderStatusReply = await getOrderStatusReply(senderNumber, combinedText, orderSeedFields);
     if (orderStatusReply) {
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-      await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(orderStatusReply), {
+      await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(orderStatusReply), {
         chatId: debounceBatch.chatId,
         sequence,
         mode: 'template',
@@ -1330,7 +1358,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         ? (localPackageOrderReply(combinedText) || localOrderFormReply('Baik Kak, CS Syifa bantu pemesanan ya. Boleh lengkapi data berikut.', prefill))
         : await orderHowToReply();
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-      await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(reply), {
+      await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(reply), {
         chatId: debounceBatch.chatId,
         sequence,
         mode: 'template',
@@ -1374,7 +1402,7 @@ async function processDebouncedBatch({ debounceBatch }) {
       setOrderSession(from, { step: data.user_name ? 'phone' : 'name', data, lastActivity: Date.now(), startedAt: Date.now() });
       const reply = localPackageOrderReply(combinedText) || localOrderFormReply('Baik Kak, CS Syifa bantu pemesanan ya. Boleh lengkapi data berikut.', prefill);
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-      await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(reply), {
+      await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(reply), {
         chatId: debounceBatch.chatId,
         sequence,
         mode: 'template',
@@ -1396,34 +1424,13 @@ async function processDebouncedBatch({ debounceBatch }) {
       return true;
     }
 
-    try {
-      if (!shouldSkipOrderFormParsing(combinedText, structuredOrderPartialFields(from)) && parseStructuredOrderForm(combinedText)) {
-        const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-        await waitDebouncedInitialTyping(sock, from, senderNumber, debounceBatch.chatId, sequence);
-        ensureReplySequenceStillValid(debounceBatch.chatId, sequence, false);
-        const handled = await handleStructuredOrderForm(from, combinedText, sock, senderNumber);
-        sequence.firstSent = handled;
-        activeReplySequencesByChatId.set(debounceBatch.chatId, sequence);
-        return handled;
-      }
-    } catch (e) {
-      log('ERROR', `Structured order form error: ${e.message}`);
-      const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-      await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate('Maaf Kak, data formnya belum berhasil CS Syifa simpan. Boleh cek lagi formatnya atau kirim ulang sebentar lagi ya.'), {
-        chatId: debounceBatch.chatId,
-        sequence,
-        mode: 'template',
-        debounceGuard: guard
-      });
-      await saveHistory(senderNumber, 'assistant', 'Maaf Kak, data formnya belum berhasil CS Syifa simpan. Boleh cek lagi formatnya atau kirim ulang sebentar lagi ya.');
-      return true;
-    }
+
 
     if (isProductPhotoRequest(combinedText)) {
       const reply = productPhotoReply(combinedText, dbHistory, profile);
       const mediaItem = await selectProductPhotoMedia();
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, "template");
-      await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(reply), {
+      await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(reply), {
         chatId: debounceBatch.chatId,
         sequence,
         mode: "template",
@@ -1448,7 +1455,7 @@ async function processDebouncedBatch({ debounceBatch }) {
     if (isSideEffectQuestion(combinedText)) {
       const reply = localSideEffectReply();
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-      await sendDebouncedReplySequence(sock, from, senderNumber, [reply], {
+      await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, [reply], {
         chatId: debounceBatch.chatId,
         sequence,
         mode: 'template',
@@ -1468,7 +1475,7 @@ async function processDebouncedBatch({ debounceBatch }) {
       }
       if (!reply) reply = await localTemplateReply(combinedText, dbHistory, profile, true) || await localSafeFallbackReply(combinedText, dbHistory, profile, true);
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-      await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(reply), {
+      await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(reply), {
         chatId: debounceBatch.chatId,
         sequence,
         mode: 'template',
@@ -1508,7 +1515,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         setOrderSession(from, { step: 'name', data, lastActivity: Date.now(), startedAt: Date.now() });
         const reply = localPackageOrderReply(combinedText) || localOrderFormReply('Baik Kak, CS Syifa bantu pemesanan ya. Boleh lengkapi data berikut.', prefill);
         const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-        await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(reply), {
+        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(reply), {
           chatId: debounceBatch.chatId,
           sequence,
           mode: 'template',
@@ -1521,7 +1528,7 @@ async function processDebouncedBatch({ debounceBatch }) {
       if (isGreetingOnlyStart(combinedText)) {
         const reply = localGreetingReply(combinedText);
         const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-        await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(reply), {
+        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(reply), {
           chatId: debounceBatch.chatId,
           sequence,
           mode: 'template',
@@ -1548,7 +1555,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         : '';
       if (consultationFollowupReply) {
         const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-        await sendDebouncedReplySequence(sock, from, senderNumber, [consultationFollowupReply], {
+        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, [consultationFollowupReply], {
           chatId: debounceBatch.chatId,
           sequence,
           mode: 'template',
@@ -1579,7 +1586,7 @@ async function processDebouncedBatch({ debounceBatch }) {
       }
       if (faqMultiTopicReply) {
         const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-        await sendDebouncedReplySequence(sock, from, senderNumber, [faqMultiTopicReply], {
+        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, [faqMultiTopicReply], {
           chatId: debounceBatch.chatId,
           sequence,
           mode: 'template',
@@ -1605,7 +1612,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         const reply = formatFaqFirstReply(faqFirstMatch);
         if (reply) {
           const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-          await sendDebouncedReplySequence(sock, from, senderNumber, [reply], {
+          await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, [reply], {
             chatId: debounceBatch.chatId,
             sequence,
             mode: 'template',
@@ -1632,7 +1639,7 @@ async function processDebouncedBatch({ debounceBatch }) {
       const shippingQuoteReply = await localShippingQuoteReply(combinedText);
       if (shippingQuoteReply) {
         const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-        await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(shippingQuoteReply), {
+        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(shippingQuoteReply), {
           chatId: debounceBatch.chatId,
           sequence,
           mode: 'template',
@@ -1667,7 +1674,7 @@ async function processDebouncedBatch({ debounceBatch }) {
           }
         }
         const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-        await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(templateReply), {
+        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(templateReply), {
           chatId: debounceBatch.chatId,
           sequence,
           mode: 'template',
@@ -1782,7 +1789,7 @@ async function processDebouncedBatch({ debounceBatch }) {
           ];
           const waitMsg = waitMsgs[Math.floor(Math.random() * waitMsgs.length)];
           const waitSequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-          await sendDebouncedReplySequence(sock, from, senderNumber, [waitMsg], {
+          await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, [waitMsg], {
             chatId: debounceBatch.chatId,
             sequence: waitSequence,
             mode: 'template',
@@ -1893,7 +1900,7 @@ async function processDebouncedBatch({ debounceBatch }) {
       const aiBubbles = (aiMeta.agent === 'syifa_consumption_template' || isConsumptionQuestion(combinedText))
         ? [aiReply]
         : splitAiOutputIntoBubbles(aiReply);
-      const sent = await sendDebouncedReplySequence(sock, from, senderNumber, aiBubbles, {
+      const sent = await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, aiBubbles, {
         chatId: debounceBatch.chatId,
         sequence,
         mode: 'ai',
@@ -1902,19 +1909,6 @@ async function processDebouncedBatch({ debounceBatch }) {
       if (sent.length) await saveHistory(senderNumber, 'assistant', sent.map(item => item.text).join('\n.\n'));
       const failedBubbles = Array.isArray(sent.failedBubbles) ? sent.failedBubbles : [];
       const retryableFailedBubbles = failedBubbles.filter(item => isRetryableSendFailure(item.reason));
-      if (retryableFailedBubbles.length) {
-        for (const failedBubble of retryableFailedBubbles) {
-          enqueuePendingReply({
-            from,
-            senderNumber,
-            chatId: debounceBatch.chatId,
-            runId: debounceBatch.runId,
-            messageId: combinedMessageId,
-            text: failedBubble.text,
-            reason: failedBubble.reason || 'debounced_ai_send_failed'
-          });
-        }
-      }
       if (sent.length) {
         logEvent('reply_sent', {
           userNumber: senderNumber,
@@ -1996,7 +1990,7 @@ async function processDebouncedBatch({ debounceBatch }) {
       const fallbackReply = await localSafeFallbackReply(combinedText, fallbackHistory, profile || {}, false, fallbackPaymentInfo);
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
       log('INFO', `AI fallback fast reply used for ${senderNumber}`);
-      await sendDebouncedReplySequence(sock, from, senderNumber, textBubblesFromTemplate(fallbackReply), {
+      await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(fallbackReply), {
         chatId: debounceBatch.chatId,
         sequence,
         mode: 'template',

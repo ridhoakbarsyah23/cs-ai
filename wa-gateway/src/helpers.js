@@ -1071,7 +1071,75 @@ function shouldSkipOrderFormParsing(text, seedFields = {}) {
 }
 
 function parseStructuredOrderForm(text, seedFields = {}) {
-  return null; // Disabled in favor of AI-Service Groq LLM parsing
+  const raw = String(text || '').trim();
+  if (!raw || shouldSkipOrderFormParsing(raw, seedFields)) return null;
+
+  const fields = { ...(seedFields || {}) };
+  const labelMap = {
+    nama: 'name', namapenerima: 'name', penerima: 'name',
+    nohp: 'phone', nomorhp: 'phone', nohandphone: 'phone', nomorhandphone: 'phone', hp: 'phone', wa: 'phone', whatsapp: 'phone',
+    alamat: 'street', alamatlengkap: 'street', alamatkirim: 'street', alamatpengiriman: 'street', jalan: 'street',
+    patokan: 'landmark', kecamatan: 'district', kec: 'district',
+    kabkota: 'city', kabupatenkota: 'city', kabupaten: 'city', kab: 'city', kota: 'city',
+    provinsi: 'province', prov: 'province', paket: 'package', produk: 'product', order: 'package', pesanan: 'package',
+    pembayaran: 'payment', tfcod: 'payment', codtf: 'payment', metodepembayaran: 'payment',
+    usia: 'age', umur: 'age', keluhan: 'complaint', catatan: 'notes', note: 'notes',
+  };
+
+  let currentField = '';
+  const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  for (const line of lines) {
+    const match = line.match(/^([^:：]{2,35})\s*[:：]\s*(.*)$/);
+    if (match) {
+      const key = labelMap[normalizeFormLabel(match[1])];
+      if (!key) {
+        currentField = '';
+        continue;
+      }
+      currentField = key;
+      const value = cleanFlexibleOrderValue(match[2]);
+      if (value && value !== '-') {
+        if (key === 'phone') fields.phone = normalizePhoneNumber(value) || value;
+        else if (key === 'payment') fields.payment = paymentMode(value) || value.toUpperCase();
+        else if (key === 'package') {
+          const pkg = value.match(/\b(1|2|satu|dua)\s*(?:box|bok|paket|pcs|botol)?\b/i);
+          fields.package = pkg ? `${/^(2|dua)$/i.test(pkg[1]) ? '2' : '1'} box` : value;
+          if (!fields.product && /\bsukumba\b/i.test(value)) fields.product = value;
+        } else if (key === 'product') {
+          fields.product = value;
+          const pkg = value.match(/\b(1|2|satu|dua)\s*(?:box|bok|paket|pcs|botol)?\b/i);
+          if (pkg && !fields.package) fields.package = `${/^(2|dua)$/i.test(pkg[1]) ? '2' : '1'} box`;
+        } else {
+          fields[key] = value;
+        }
+      }
+      continue;
+    }
+
+    if (currentField === 'street') {
+      const value = cleanFlexibleOrderValue(line);
+      if (value && value !== '-') fields.street = [fields.street, value].filter(Boolean).join('\n');
+    }
+  }
+
+  const flexible = parseFlexibleOrderForm(raw, fields) || {};
+  const merged = mergeStructuredOrderFields(fields, flexible);
+  if (!merged.phone) {
+    const phoneMatch = raw.match(/\b(?:\+?62|0)\d[\d\s().-]{7,}\d\b/);
+    if (phoneMatch) merged.phone = phoneMatch[0];
+  }
+  if (!merged.payment) {
+    if (/\b(cod|bayar\s+di\s+tempat)\b/i.test(raw)) merged.payment = 'COD';
+    else if (/\b(tf|trf|transfer)\b/i.test(raw)) merged.payment = 'TRF';
+  }
+  if (!merged.package) {
+    const pkg = raw.match(/\b(?:sukumba\s*)?(1|2|satu|dua)\s*(?:box|bok|paket|pcs|botol)\b/i);
+    if (pkg) merged.package = `${/^(2|dua)$/i.test(pkg[1]) ? '2' : '1'} box`;
+  }
+
+  const signalCount = [merged.name, merged.phone, merged.street, merged.district, merged.city, merged.province, merged.package || merged.product, merged.payment].filter(Boolean).length;
+  if (signalCount < 2) return null;
+  return merged;
 }
 
 
@@ -1235,7 +1303,7 @@ function buildOrderAddress(fields) {
   if (fields.landmark && fields.landmark !== '-') parts.push(`Patokan: ${fields.landmark}`);
 
   const rtRw = [compactRtRwPart('RT', fields.rt), compactRtRwPart('RW', fields.rw)].filter(Boolean).join('/');
-  const areaHead = [rtRw, fields.village].filter(Boolean).join(' ');
+  const areaHead = [rtRw, fields.village, fields.district ? `Kec. ${fields.district}` : ''].filter(Boolean).join(' ');
   const areaTail = [fields.city, fields.province].filter(Boolean).join(', ');
   const areaLine = [areaHead, areaTail].filter(Boolean).join(areaHead && areaTail ? ', ' : '');
   if (areaLine) parts.push(areaLine);
@@ -2023,13 +2091,32 @@ async function sendMessageWithDelay(sock, from, message, options = {}) {
     const errorSummary = summarizeBaileysError(e);
     sendMessageWithDelay.lastErrorSummary = errorSummary;
     log('ERROR', `Gagal kirim balasan ke ${cleanNumber(from)}: ${errorSummary}`);
+
+    const alternateTargets = (options.alternateJids || replyJidAlternates.get(from) || [])
+      .filter(jid => jid && jid !== from);
+    if (isCustomer && !options.skipAlternateSend && alternateTargets.length && message?.text) {
+      for (const altJid of alternateTargets.slice(0, 2)) {
+        try {
+          log('INFO', 'Mencoba alternate send setelah gagal primary ke ' + cleanNumber(altJid));
+          const altResult = await sock.sendMessage(altJid, message, { skipDelay: true, skipAlternateSend: true, skipQuoted: true });
+          const altId = altResult && altResult.key ? altResult.key.id : '-';
+          log('INFO', 'Alternate send terkirim ke ' + cleanNumber(altJid) + ' messageId=' + altId);
+          trackOutboundAck(altId, altJid, preview);
+          return altResult;
+        } catch (altError) {
+          sendMessageWithDelay.lastErrorSummary = summarizeBaileysError(altError) || errorSummary;
+          log('ERROR', 'Alternate send gagal ke ' + cleanNumber(altJid) + ': ' + summarizeBaileysError(altError));
+        }
+      }
+    }
     return null;
   }
 }
 
 async function sendTextAndRemember(sock, from, senderNumber, text, options = {}) {
-  await sendMessageWithDelay(sock, from, { text }, options);
-  await saveHistory(senderNumber, 'assistant', text);
+  const result = await sendMessageWithDelay(sock, from, { text }, options);
+  if (result) await saveHistory(senderNumber, 'assistant', text);
+  return result;
 }
 
 async function getProfile(userNumber) {
