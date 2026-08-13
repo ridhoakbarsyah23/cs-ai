@@ -24,6 +24,7 @@ const {
   outboundAckState,
   replyJidAlternates,
   lastInboundMessages,
+  userRateLimits,
   orderSessions,
   persistOrderSessions,
   removeOrderSession,
@@ -33,6 +34,42 @@ const {
 // ------------------------------------------------------------------
 function cleanNumber(jid) {
   return String(jid || '').replace('@s.whatsapp.net', '').replace('@lid', '');
+}
+
+const SPAM_THRESHOLD = 10;
+const SPAM_WINDOW_MS = 2000;
+const SPAM_COOLDOWN_MS = 10000;
+
+function checkRateLimitSpam(senderNumber) {
+  const now = Date.now();
+  if (!userRateLimits.has(senderNumber)) {
+    userRateLimits.set(senderNumber, { count: 1, firstMessageTime: now, isBlockedUntil: 0 });
+    return false;
+  }
+
+  const rateData = userRateLimits.get(senderNumber);
+
+  if (now < rateData.isBlockedUntil) {
+    return true; // Still in cooldown
+  }
+
+  if (now - rateData.firstMessageTime > SPAM_WINDOW_MS) {
+    // Reset window
+    rateData.count = 1;
+    rateData.firstMessageTime = now;
+    rateData.isBlockedUntil = 0;
+    return false;
+  }
+
+  rateData.count++;
+  if (rateData.count >= SPAM_THRESHOLD) {
+    // Block for a short time
+    log('WARN', `User ${senderNumber} terdeteksi spamming (${rateData.count} pesan dalam ${SPAM_WINDOW_MS}ms). Mengabaikan pesan selama ${SPAM_COOLDOWN_MS / 1000} detik.`);
+    rateData.isBlockedUntil = now + SPAM_COOLDOWN_MS;
+    return true;
+  }
+
+  return false;
 }
 
 function trackOutboundAck(messageId, jid, preview) {
@@ -2225,5 +2262,6 @@ module.exports = {
   saveProfile,
   getActiveHandoff,
   getAiSystemContext,
-  getChatPriority
+  getChatPriority,
+  checkRateLimitSpam
 };

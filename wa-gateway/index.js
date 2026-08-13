@@ -467,7 +467,8 @@ const {
   saveProfile,
   getActiveHandoff,
   getAiSystemContext,
-  getChatPriority
+  getChatPriority,
+  checkRateLimitSpam
 } = require('./src/helpers');
 // 5. INTENT DETECTION (Moved to src/intentDetection.js)
 const {
@@ -2126,6 +2127,11 @@ async function connectToWhatsApp() {
     }
     let senderNumber = address.senderNumber || cleanNumber(rawFrom);
     let userName = msg.pushName || senderNumber;
+
+    if (checkRateLimitSpam(senderNumber)) {
+      return;
+    }
+
     if (from !== rawFrom || address.source !== 'phone_jid') {
       log('INFO', `Alamat WA resolved source=${address.source} raw=${rawFrom} reply=${from} sender=${senderNumber}`);
     }

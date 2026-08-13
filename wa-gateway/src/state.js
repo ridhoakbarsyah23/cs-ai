@@ -19,6 +19,7 @@ const sentMessageCache = new Map();
 const outboundAckState = new Map();
 const replyJidAlternates = new Map();
 const lastInboundMessages = new Map();
+const userRateLimits = new Map();
 
 const SESSION_FILE = process.env.ORDER_SESSION_FILE || '/app/data/order_sessions.json';
 fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true });
@@ -70,6 +71,7 @@ module.exports = {
   outboundAckState,
   replyJidAlternates,
   lastInboundMessages,
+  userRateLimits,
   orderSessions,
   persistOrderSessions,
   removeOrderSession,
