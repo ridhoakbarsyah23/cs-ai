@@ -106,21 +106,21 @@ def ask_ever_consumed():
 
 
 def order_form(intro=None):
-    opening = intro or "Baik Kak, untuk order silakan lengkapi datanya ya."
     return (
-        f"{opening}\n\n"
+        "Baik Kak, untuk order silakan lengkapi datanya ya.\n\n"
         "Nama:\n"
-        "Alamat lengkap (nama jalan, No. rumah, patokan):\n"
-        "RT/RW:\n"
-        "Kelurahan:\n"
+        "Alamat Jalan:\n"
+        "Patokan:\n"
+        "RT:\n"
+        "RW:\n"
+        "Desa/Kelurahan:\n"
         "Kecamatan:\n"
-        "Kabupaten/Kota:\n"
-        "Provinsi:\n"
-        "Usia:\n"
-        "Keluhan/sakit yang dirasakan:\n"
-        "Paket (1 box/2 box):\n"
-        "No. Hp:\n\n"
-        "TF/COD:\n\n"
+        "Kab/Kota:\n"
+        "Provinsi:\n\n"
+        "No. Hp:\n"
+        "Pembayaran: COD/TRF\n"
+        "Paket: 1 box / 2 box\n"
+        "Keluhan:\n\n"
         "Terima kasih."
     )
 

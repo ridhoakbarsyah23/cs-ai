@@ -118,7 +118,7 @@ class TemplateService:
 
     def order_form(self, intro=None):
         dyn = self.dynamic('Order Form', None)
-        if dyn and intro is None:
+        if dyn:
             return dyn
         return fallback_templates.order_form(intro)
 
@@ -132,7 +132,7 @@ class TemplateService:
         dyn = self.dynamic('COD 1 Box', None)
         if dyn and re.search(r'\b(nama|alamat|data)\b', dyn, re.IGNORECASE):
             return dyn
-        return fallback_templates.cod_1_box()
+        return self.order_form()
 
     def empathy_reply(self):
         return self._dynamic_or_fallback('Empati', fallback_templates.empathy_reply)

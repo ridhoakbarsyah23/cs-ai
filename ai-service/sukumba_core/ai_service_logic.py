@@ -578,7 +578,8 @@ template_service = TemplateService(dynamic_templates)
 get_dynamic_template = template_service.dynamic
 template_greeting_syifa = template_service.greeting_syifa
 def template_promo_order_form(raw_text=""):
-    return fallback_templates.promo_greeting_form(raw_text)
+    intro = fallback_templates.promo_greeting_opening(raw_text)
+    return template_service.order_form(intro=intro)
 template_ask_complaint_general = template_service.ask_complaint_general
 template_known_general_complaint = template_service.known_general_complaint
 template_ask_complaint_male_vitality = template_service.ask_complaint_male_vitality
