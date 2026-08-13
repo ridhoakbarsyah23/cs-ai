@@ -83,16 +83,18 @@ Kalau Kakak ingin cek ongkir, boleh kirim kecamatan, kabupaten/kota, dan provins
         'content': """Baik Kak, untuk order silakan lengkapi datanya ya.
 
 Nama:
-Alamat lengkap (nama jalan, No. rumah, patokan):
-RT/RW:
-Kelurahan:
+Alamat Jalan:
+Patokan:
+RT:
+RW:
+Desa/Kelurahan:
 Kecamatan:
-Kabupaten/Kota:
+Kab/Kota:
 Provinsi:
-Usia:
-Keluhan/sakit yang dirasakan:
 No. Hp:
-TF/COD:
+Pembayaran: COD/TRF
+Paket: 1 box / 2 box
+Keluhan:
 
 Terima kasih."""
     },

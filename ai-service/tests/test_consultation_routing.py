@@ -1563,7 +1563,7 @@ class ConsultationRoutingRegressionTest(unittest.TestCase):
         self.assertTrue(meta["start_order"])
         self.assertIn("1 box COD", content)
         self.assertIn("Nama:", content)
-        self.assertIn("TF/COD:", content)
+        self.assertIn("Pembayaran: COD", content)
 
     def test_end_to_end_pain_consultation_to_confirmed_order(self):
         profile = {}
@@ -1616,7 +1616,7 @@ class ConsultationRoutingRegressionTest(unittest.TestCase):
         self.assertEqual(fifth_meta["order_prefill"].get("payment"), "COD")
         self.assertIn("1 box COD", fifth_reply)
         self.assertIn("Nama:", fifth_reply)
-        self.assertIn("TF/COD:", fifth_reply)
+        self.assertIn("Pembayaran: COD", fifth_reply)
 
         form = """Nama: Ramadhan Cahaya
 HP: 081234567890

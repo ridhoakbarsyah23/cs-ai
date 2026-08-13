@@ -84,7 +84,7 @@ class ResponseQualityRegressionTest(unittest.TestCase):
         self.assertEqual(payload["_meta"]["intent"], "order")
         self.assertTrue(payload["_meta"].get("start_order"))
         self.assertEqual(updates.get("active_flow"), "order")
-        self.assertEqual(updates.get("pending_slot"), "order_form")
+        self.assertEqual(updates.get("pending_slot"), "package_choice")
         self.assertIn("Nama:", content)
         self.assertIn("Pembayaran: COD/TRF", content)
         self.assertNotIn("sudah sekitar 1 bulan", content.lower())

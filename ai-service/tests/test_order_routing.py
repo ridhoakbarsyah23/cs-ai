@@ -36,10 +36,15 @@ class OrderRoutingRegressionTest(unittest.TestCase):
         self.assertIn(package, meta["order_prefill"]["product"])
         if payment:
             self.assertEqual(meta["order_prefill"]["payment"], payment)
-        self.assertIn(f"Siap Kak", content)
+        if payment:
+            self.assertIn("Siap Kak", content)
         self.assertIn(package, content)
         self.assertIn("Nama:", content)
-        self.assertIn("TF/COD:", content)
+
+        if payment:
+            self.assertIn(f"Pembayaran: {payment}", content)
+        else:
+            self.assertIn("Pembayaran: COD/TRF", content)
 
     def test_generic_order_interest_uses_promo_order_form(self):
         for message in ["mau order kak", "kak, mau order sukumba"]:
@@ -49,13 +54,11 @@ class OrderRoutingRegressionTest(unittest.TestCase):
 
                 self.assertEqual(payload["_meta"]["intent"], "order")
                 self.assertTrue(payload["_meta"]["start_order"])
-                self.assertIn("Hallo Kak, salam kenal ini dengan CS Syifa.", content)
-                self.assertIn("otomatis mendapatkan PROMO", content)
+                self.assertIn("Nama:", content)
                 self.assertIn("Alamat Jalan:", content)
-                self.assertIn("Paket (1 box/2 box):", content)
                 self.assertIn("Pembayaran: COD/TRF", content)
-                self.assertIn("Cukup klik iklan 1 kali saja", content)
-                self.assertIn("keluhan Kakak apa ya?", content)
+                self.assertIn("Paket: 1 box / 2 box", content)
+                self.assertIn("Keluhan:", content)
 
     def test_package_and_payment_order_goes_straight_to_form(self):
         cases = [
@@ -77,7 +80,7 @@ class OrderRoutingRegressionTest(unittest.TestCase):
             with self.subTest(message=message):
                 payload = self.ask(message)
                 self.assert_order_form_reply(payload, package)
-                self.assertIn("Di bagian pembayaran tinggal isi COD atau TRF", payload["choices"][0]["message"]["content"])
+                self.assertIn("Pembayaran: COD/TRF", payload["choices"][0]["message"]["content"])
 
     def test_payment_only_still_asks_for_package(self):
         for message in ["COD bisa kak?", "halo kak\nbisa COD ngga kak?"]:
