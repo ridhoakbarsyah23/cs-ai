@@ -388,10 +388,6 @@ async function loadPaymentProofs(status, tabEl, page) {
       + '</div>'
       + (p.caption ? '<div class="payment-caption"><span>Sumber</span><strong>' + paymentSafeText(p.caption) + '</strong></div>' : "")
       + (p.reviewer_note ? '<div class="payment-review-note"><span>Catatan Review</span><strong>' + paymentSafeText(p.reviewer_note) + '</strong></div>' : "")
-      + '<div class="payment-action-panel">'
-      + '<div><strong>Validasi Pembayaran</strong><span>Pilih hasil pengecekan bukti transfer</span></div>'
-      + '<div class="payment-actions" id="proof-actions-' + paymentSafeText(p.id) + '"></div>'
-      + '</div>'
       + '</div>'
       + '</div>'
       + '</div>';
@@ -400,30 +396,6 @@ async function loadPaymentProofs(status, tabEl, page) {
     var toggle = div.querySelector('[data-payment-proof-toggle]');
     if (toggle) toggle.onclick = function(){ togglePaymentProofCard(this.dataset.paymentProofToggle); };
 
-    var actions = document.getElementById("proof-actions-" + p.id);
-    var isPaymentLocked = p.status === "valid" || p.status === "invalid";
-    if (!p.order_id && !isPaymentLocked) {
-      var matchBtn = document.createElement("button");
-      matchBtn.className = "btn btn-ghost btn-xs";
-      matchBtn.textContent = "Cocokkan Order";
-      matchBtn.setAttribute("data-id", p.id);
-      matchBtn.onclick = function () { matchPaymentProofOrder(parseInt(this.dataset.id)); };
-      actions.appendChild(matchBtn);
-    }
-    [["pending", "btn-ghost", "Menunggu"], ["valid", "btn-primary", "Valid"], ["invalid", "btn-danger", "Tidak valid"]].forEach(function (s) {
-      var btn = document.createElement("button");
-      btn.className = "btn " + s[1] + " btn-xs" + (p.status === s[0] ? " active" : "");
-      btn.textContent = s[2];
-      btn.setAttribute("data-id", p.id);
-      btn.setAttribute("data-status", s[0]);
-      if (isPaymentLocked) {
-        btn.disabled = true;
-        btn.title = "Pembayaran sudah divalidasi";
-      } else {
-        btn.onclick = function () { updatePaymentProof(parseInt(this.dataset.id), this.dataset.status); };
-      }
-      actions.appendChild(btn);
-    });
   });
 }
 
