@@ -1160,6 +1160,9 @@ async function selectProductPhotoMedia() {
     if (product) return { type: "product", id: product.id, name: product.name, url: product.image_url };
     const faq = faqs.find(item => item.image_url && /\b(manfaat|sukumba|sendi|produk|kemasan)\b/i.test(String((item.question || "") + " " + (item.answer || "") + " " + (item.image_url || ""))));
     if (faq) return { type: "faq", id: faq.id, name: faq.question, url: faq.image_url, answer: faq.answer || "" };
+    
+    // Fallback if no products/FAQs in DB have images
+    return { type: "product", id: 0, name: "Susu Kuda Sukumba", url: "/static/uploads/manfaat-sukumba-sendi.jpeg" };
   } catch (e) {
     log("WARN", "Gagal ambil media foto produk: " + e.message);
   }
