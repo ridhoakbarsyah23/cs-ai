@@ -485,6 +485,12 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             deps.product_context_updates('high')
         )
 
+    negated_male_vitality = bool(re.search(
+        r'\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:ke\s+)?(?:arah\s+)?(?:masalah\s+)?(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b|'
+        r'\b(?:sendi|otot|pegal|pegel|linu|nyeri|sakit|lutut|kaki|pinggang|punggung|bahu)\b.{0,60}\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b',
+        lower,
+    ))
+
     if (
         re.search(
         r'\b(cepat\s+keluar|cepet\s+keluar|ejakulasi|ereksi|kurang\s+keras|gak\s+keras|ga\s+keras|tidak\s+keras|'
@@ -492,6 +498,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
         r'kurang\s+bergairah|gairah|libido|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng)\b',
         lower
         )
+        and not negated_male_vitality
         and not re.search(r'\b\d{1,2}\s*(tahun|th|thn|hari|minggu|bulan)?\b', lower)
     ):
         return (
@@ -510,6 +517,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
 
     if (
         re.search(r'\b(vitalitas|stamina\s+(pria|hubungan|ranjang)|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng)\b', lower)
+        and not negated_male_vitality
         and not re.search(r'\b\d{1,2}\s*(tahun|th|thn|hari|minggu|bulan)?\b', lower)
     ):
         return (

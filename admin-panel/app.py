@@ -17,6 +17,8 @@ from werkzeug.utils import secure_filename
 import os
 import time
 import logging
+import urllib.error
+import urllib.request
 
 # ------------------------------------------------------------------
 # 0. ENVIRONMENT SETUP
@@ -231,6 +233,41 @@ def public_settings():
         settings = default_settings(TELEGRAM_BOT_TOKEN)
         settings.update({row[0]: row[1] for row in c.fetchall()})
     return jsonify(settings)
+
+
+def _probe_json(url, timeout=2):
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            return {"ok": 200 <= response.status < 500, "status": response.status}
+    except urllib.error.HTTPError as exc:
+        return {"ok": exc.code < 500, "status": exc.code}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:160]}
+
+
+@app.route("/health", methods=["GET"])
+def health():
+    started = time.time()
+    checks = {
+        "database": {"ok": False},
+        "ai_service": _probe_json(f"{AI_URL}/health"),
+        "wa_gateway": _probe_json(f"{WA_GATEWAY_URL}/health"),
+    }
+    try:
+        with get_db() as conn:
+            conn.execute("SELECT 1").fetchone()
+        checks["database"] = {"ok": True}
+    except Exception as exc:
+        checks["database"] = {"ok": False, "error": str(exc)[:160]}
+
+    healthy = all(item.get("ok") for item in checks.values())
+    status_code = 200 if healthy else 503
+    return jsonify({
+        "status": "ok" if healthy else "degraded",
+        "service": "admin-panel",
+        "checks": checks,
+        "duration_ms": int((time.time() - started) * 1000),
+    }), status_code
 
 
 app.register_blueprint(create_integrations_bp(CONFIG, limiter, logger))

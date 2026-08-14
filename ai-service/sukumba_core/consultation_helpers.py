@@ -45,23 +45,41 @@ def parse_indonesian_number(value):
     return _NUMBER_WORDS.get(value)
 
 
+_MALE_VITALITY_RE = (
+    r'\b(vitalitas|gairah|libido|ereksi|kurang\s+keras|tidak\s+keras|gak\s+keras|'
+    r'ga\s+keras|loyo|letoy|cepat\s+keluar|cepet\s+keluar|ejakulasi|'
+    r'stamina\s+(?:pria|hubungan|ranjang)|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng|hubungan\s+badan|kurang\s+lama)\b'
+)
+_PAIN_RE = (
+    r'\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|sendi|otot|lutut|'
+    r'pinggang|punggung|bahu|kaki|betis|paha|telapak\s+kaki|badan|kesemutan|kebas|baal)\b'
+)
+_NEGATED_MALE_VITALITY_RE = (
+    r'\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+'
+    r'(?:ke\s+)?(?:arah\s+)?(?:masalah\s+)?(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b|'
+    r'\b(?:sendi|otot|pegal|pegel|linu|nyeri|sakit|lutut|kaki|pinggang|punggung|bahu)\b.{0,60}'
+    r'\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+'
+    r'(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b'
+)
+
+
+def has_negated_male_vitality(text):
+    lower = html.unescape(str(text or '')).lower()
+    return bool(re.search(_NEGATED_MALE_VITALITY_RE, lower))
+
+
 def consultation_complaint_family(text):
     """Return the consultation family explicitly mentioned in customer text."""
     lower = html.unescape(str(text or '')).lower()
-    if re.search(
-        r'\b(vitalitas|gairah|libido|ereksi|kurang\s+keras|tidak\s+keras|gak\s+keras|'
-        r'ga\s+keras|loyo|letoy|cepat\s+keluar|cepet\s+keluar|ejakulasi|'
-        r'stamina\s+(?:pria|hubungan|ranjang)|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng|hubungan\s+badan|kurang\s+lama)\b',
-        lower,
-    ):
+    has_pain = bool(re.search(_PAIN_RE, lower))
+    has_vitality = bool(re.search(_MALE_VITALITY_RE, lower))
+    if has_pain and has_negated_male_vitality(lower):
+        return 'pain'
+    if has_vitality and not has_negated_male_vitality(lower):
         return 'male_vitality'
     if re.search(r'\b(maag|magg|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|perut\s+begah|begah|kembung|mual|enek|eneg|asam\s+naik|sendawa|mulut\s+pahit|tenggorokan\s+panas|dada\s+panas|heartburn)\b', lower):
         return 'digestive'
-    if re.search(
-        r'\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|sendi|otot|lutut|'
-        r'pinggang|punggung|bahu|kaki|betis|paha|telapak\s+kaki|badan|kesemutan|kebas|baal)\b',
-        lower,
-    ):
+    if has_pain:
         return 'pain'
     return ''
 
@@ -83,10 +101,7 @@ def last_assistant_asked_digestive(history=None):
 
 
 def raw_has_pain_signal(raw_text):
-    return bool(re.search(
-        r"\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak\s+kaki|badan|kesemutan|kebas|baal)\b",
-        html.unescape(str(raw_text or "")).lower(),
-    ))
+    return bool(re.search(_PAIN_RE, html.unescape(str(raw_text or "")).lower()))
 
 
 def profile_complaint_family(profile):

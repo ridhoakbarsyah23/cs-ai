@@ -266,9 +266,17 @@ def consultation_need_context(raw_text, profile=None, history=None):
     digestive_pattern = r'\b(maag|magg|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|perut\s+begah|begah|kembung|mual|enek|eneg|asam\s+lambung\s+naik|asam\s+naik|sendawa|mulut\s+pahit|tenggorokan\s+panas|dada\s+panas|heartburn)\b'
     if re.search(digestive_pattern, raw_lower):
         return 'digestive'
-    if re.search(r'\b(vitalitas|ereksi|gairah|libido|cepat\s+keluar|cepet\s+keluar|ejakulasi|stamina\s+(pria|hubungan|ranjang)|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng|hubungan\s+badan|kurang\s+lama)\b', raw_lower):
+    pain_match = re.search(r'\b(pegal|pegel|pagel|linu|ngilu|nyeri\s+sendi|nyeri\s+otot|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|ketarik|tertarik|cekot(?:-cekot)?|cenut(?:-cenut)?|kesemutan|kebas|bengkak|sendi|otot|badan\s+sakit|badan\s+remuk|badan|kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki)\b|di\s*bagian\s+\w+', raw_lower)
+    negated_vitality = re.search(
+        r'\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:ke\s+)?(?:arah\s+)?(?:masalah\s+)?(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b|'
+        r'\b(?:sendi|otot|pegal|pegel|linu|nyeri|sakit|lutut|kaki|pinggang|punggung|bahu)\b.{0,60}\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b',
+        raw_lower,
+    )
+    if pain_match and negated_vitality:
+        return 'pegal/linu'
+    if re.search(r'\b(vitalitas|ereksi|gairah|libido|cepat\s+keluar|cepet\s+keluar|ejakulasi|stamina\s+(pria|hubungan|ranjang)|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng|hubungan\s+badan|kurang\s+lama)\b', raw_lower) and not negated_vitality:
         return 'vitalitas'
-    if re.search(r'\b(pegal|pegel|pagel|linu|ngilu|nyeri\s+sendi|nyeri\s+otot|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|ketarik|tertarik|cekot(?:-cekot)?|cenut(?:-cenut)?|kesemutan|kebas|bengkak|sendi|otot|badan\s+sakit|badan\s+remuk|badan|kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki)\b|di\s*bagian\s+\w+', raw_lower):
+    if pain_match:
         return 'pegal/linu'
     if re.search(r'\b(stamina|kurang\s+tenaga|loyo|letoy|lemas|capek|lelah|mudah\s+drop|drop)\b', raw_lower):
         return 'stamina'

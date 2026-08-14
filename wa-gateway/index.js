@@ -19,6 +19,13 @@ const axios = require('axios');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const dns = require('dns');
+
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch (e) {
+  // Older Node builds may not expose setDefaultResultOrder.
+}
 
 const app = express();
 app.use(bodyParser.json());
@@ -49,6 +56,11 @@ let manualQrFastRetryUntil = 0;
 let readyTimer = null;
 let connectWatchdogTimer = null;
 let lastQRLogAt = 0;
+let connectStartedAt = null;
+let lastDisconnectDetail = '';
+let lastReconnectReason = '';
+let lastReconnectDelayMs = 0;
+const reconnectEvents = [];
 const {
   inboundBurstBuffers,
   pendingMessagesByChatId,
@@ -81,15 +93,218 @@ const PENDING_REPLY_RETRY_DELAYS_MS = String(process.env.WA_PENDING_REPLY_RETRY_
   .split(',')
   .map(value => parseInt(value.trim(), 10))
   .filter(value => Number.isFinite(value) && value > 0);
+const WA_RECONNECT_JITTER_MS = Math.max(0, parseInt(process.env.WA_RECONNECT_JITTER_MS || '3000', 10) || 0);
+const WA_DEFAULT_QUERY_TIMEOUT_MS = Math.max(10000, parseInt(process.env.WA_DEFAULT_QUERY_TIMEOUT_MS || '90000', 10) || 90000);
+const WA_QR_TIMEOUT_MS = Math.max(30000, parseInt(process.env.WA_QR_TIMEOUT_MS || '120000', 10) || 120000);
+const WA_KEEPALIVE_INTERVAL_MS = Math.max(10000, parseInt(process.env.WA_KEEPALIVE_INTERVAL_MS || '25000', 10) || 25000);
+const WA_SOCKET_CONNECT_TIMEOUT_MS = Math.max(10000, parseInt(process.env.WA_SOCKET_CONNECT_TIMEOUT_MS || '90000', 10) || 90000);
+const PENDING_INBOUND_FILE = process.env.WA_PENDING_INBOUND_FILE || path.join(__dirname, 'data', 'pending_inbound_replies.json');
+const PENDING_INBOUND_TTL_MS = Math.max(60000, parseInt(process.env.WA_PENDING_INBOUND_TTL_MS || '3600000', 10) || 3600000);
+const PENDING_INBOUND_MAX_ATTEMPTS = Math.max(1, parseInt(process.env.WA_PENDING_INBOUND_MAX_ATTEMPTS || '3', 10) || 3);
+const PENDING_INBOUND_RECOVERY_DELAY_MS = Math.max(1000, parseInt(process.env.WA_PENDING_INBOUND_RECOVERY_DELAY_MS || '5000', 10) || 5000);
 const pendingReplyQueue = [];
 let pendingReplyDrainTimer = null;
 let pendingReplyDrainRunning = false;
+let pendingInboundRecoveryTimer = null;
+let pendingInboundRecoveryRunning = false;
+let lastInboundRecoveryAt = '';
+let lastInboundRecoveryError = '';
+let pendingInboundRecords = loadPendingInboundRecords();
 
 
 function setWAStatus(status, detail = '') {
   waStatus = status;
   waStatusDetail = detail;
   waStatusUpdatedAt = new Date().toISOString();
+}
+
+function loadPendingInboundRecords() {
+  try {
+    if (!fs.existsSync(PENDING_INBOUND_FILE)) return [];
+    const parsed = JSON.parse(fs.readFileSync(PENDING_INBOUND_FILE, 'utf8'));
+    if (!Array.isArray(parsed)) return [];
+    const cutoff = Date.now() - PENDING_INBOUND_TTL_MS;
+    return parsed.filter(item => item && item.status === 'pending' && Number(item.receivedAt || 0) >= cutoff);
+  } catch (e) {
+    log('WARN', `Failed to load pending inbound recovery file: ${e.message}`);
+    return [];
+  }
+}
+
+function persistPendingInboundRecords() {
+  try {
+    fs.mkdirSync(path.dirname(PENDING_INBOUND_FILE), { recursive: true });
+    const cutoff = Date.now() - PENDING_INBOUND_TTL_MS;
+    pendingInboundRecords = pendingInboundRecords.filter(item => item && item.status === 'pending' && Number(item.receivedAt || 0) >= cutoff);
+    fs.writeFileSync(PENDING_INBOUND_FILE, JSON.stringify(pendingInboundRecords, null, 2));
+  } catch (e) {
+    lastInboundRecoveryError = e.message;
+    log('WARN', `Failed to persist pending inbound recovery file: ${e.message}`);
+  }
+}
+
+function pendingInboundKey(chatId, messageId) {
+  return `${String(chatId || '').trim()}::${String(messageId || '').trim()}`;
+}
+
+function upsertPendingInboundBatch({ debounceBatch, from, rawFrom, senderNumber, userName, text, messageId, batchMessages }) {
+  const cleanText = String(text || '').trim();
+  if (!cleanText || !senderNumber || !messageId) return '';
+  const chatId = debounceBatch?.chatId || debounceChatId(senderNumber, from);
+  const key = pendingInboundKey(chatId, messageId);
+  const now = Date.now();
+  const existing = pendingInboundRecords.find(item => item.key === key);
+  const record = {
+    key,
+    status: 'pending',
+    chatId,
+    runId: debounceBatch?.runId || 0,
+    scheduleVersion: debounceBatch?.scheduleVersion || 0,
+    from,
+    rawFrom,
+    senderNumber,
+    userName,
+    text: cleanText,
+    messageId,
+    batchCount: Array.isArray(batchMessages) ? batchMessages.length : 1,
+    receivedAt: Math.min(...(batchMessages || []).map(item => Number(item.receivedAt || now)).filter(Number.isFinite), now),
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+    attempts: existing?.attempts || 0,
+    lastError: existing?.lastError || ''
+  };
+  if (existing) Object.assign(existing, record);
+  else pendingInboundRecords.push(record);
+  persistPendingInboundRecords();
+  return key;
+}
+
+function markPendingInboundDone(key, status = 'replied', detail = '') {
+  if (!key) return;
+  const before = pendingInboundRecords.length;
+  pendingInboundRecords = pendingInboundRecords.filter(item => item.key !== key);
+  if (pendingInboundRecords.length !== before) {
+    persistPendingInboundRecords();
+    logEvent('pending_inbound_done', { key, status, detail });
+  }
+}
+
+function pendingInboundSummary() {
+  return {
+    count: pendingInboundRecords.length,
+    recovering: pendingInboundRecoveryRunning,
+    lastRecoveryAt: lastInboundRecoveryAt,
+    lastRecoveryError: lastInboundRecoveryError,
+    oldestAgeMs: pendingInboundRecords.length ? Math.max(0, Date.now() - Math.min(...pendingInboundRecords.map(item => Number(item.receivedAt || Date.now())))) : 0
+  };
+}
+
+function schedulePendingInboundRecovery(delayMs = PENDING_INBOUND_RECOVERY_DELAY_MS) {
+  if (pendingInboundRecoveryTimer) clearTimeout(pendingInboundRecoveryTimer);
+  pendingInboundRecoveryTimer = setTimeout(() => {
+    pendingInboundRecoveryTimer = null;
+    recoverPendingInboundReplies().catch(error => {
+      lastInboundRecoveryError = error.message;
+      log('ERROR', `Pending inbound recovery error: ${error.message}`);
+    });
+  }, Math.max(0, delayMs));
+}
+
+function historyHasAssistantAfterPending(history, record) {
+  const receivedAt = Number(record.receivedAt || 0);
+  let sawUser = false;
+  for (const item of history || []) {
+    const role = item?.role;
+    const content = String(item?.content || '');
+    const timestamp = Date.parse(String(item?.timestamp || '').replace(' ', 'T')) || 0;
+    if (role === 'user' && content.trim() === String(record.text || '').trim() && (!receivedAt || timestamp >= receivedAt - 1000)) sawUser = true;
+    if (role === 'assistant' && ((receivedAt && timestamp >= receivedAt - 1000) || (!receivedAt && sawUser))) return true;
+  }
+  return false;
+}
+
+async function recoverPendingInboundReplies() {
+  if (pendingInboundRecoveryRunning) return;
+  if (!pendingInboundRecords.length) return;
+  if (!sock || !isReady) {
+    schedulePendingInboundRecovery(5000);
+    return;
+  }
+  pendingInboundRecoveryRunning = true;
+  lastInboundRecoveryAt = new Date().toISOString();
+  lastInboundRecoveryError = '';
+  try {
+    const cutoff = Date.now() - PENDING_INBOUND_TTL_MS;
+    pendingInboundRecords = pendingInboundRecords.filter(item => item && item.status === 'pending' && Number(item.receivedAt || 0) >= cutoff);
+    for (const record of [...pendingInboundRecords]) {
+      if (!record || record.attempts >= PENDING_INBOUND_MAX_ATTEMPTS) {
+        markPendingInboundDone(record?.key, 'expired_or_max_attempts', record?.lastError || 'max_attempts');
+        continue;
+      }
+      const history = await getHistory(record.senderNumber);
+      if (historyHasAssistantAfterPending(history, record)) {
+        markPendingInboundDone(record.key, 'already_replied', 'assistant_history_after_user');
+        continue;
+      }
+      record.attempts += 1;
+      record.updatedAt = Date.now();
+      persistPendingInboundRecords();
+      logEvent('pending_inbound_recovery_start', {
+        userNumber: record.senderNumber,
+        chatId: record.chatId,
+        messageId: record.messageId,
+        attempt: record.attempts
+      });
+      try {
+        const profile = await getProfile(record.senderNumber);
+        const historyForAi = (history || []).filter(item => !(item?.role === 'user' && String(item?.content || '').trim() === String(record.text || '').trim()));
+        const response = await axios.post(`${AI_URL}/ai-chat`, {
+          content: record.text,
+          history: historyForAi,
+          profile,
+          userNumber: record.senderNumber,
+          knowledgeContext: 'RECOVERY_CONTEXT: Balas pesan terakhir customer yang belum sempat terjawab karena koneksi WhatsApp terputus. Jangan minta customer mengirim ulang pesan.'
+        }, axiosConfig);
+        let aiReply = String(response.data?.choices?.[0]?.message?.content || '').trim();
+        const aiMeta = response.data?._meta || {};
+        if (!aiReply) throw new Error('empty_ai_reply');
+        aiReply = aiReply.replace(/diskon\s+\d+%/gi, '').replace(/promo\s+diskon[^.!?\n]*/gi, '').replace(/knowledge base/gi, '').replace(/klik FAQ/gi, 'tanyakan langsung').trim();
+        await saveProfile(record.senderNumber, aiMeta.profile_updates, aiMeta.summary);
+        const bubbles = splitAiOutputIntoBubbles(aiReply);
+        const recoveryRunId = nextDebounceRunId(record.chatId);
+        const recoveryScheduleVersion = nextDebounceScheduleVersion(record.chatId);
+        const sequence = startReplySequence(record.chatId, recoveryRunId, recoveryScheduleVersion, 'recovery');
+        const sent = await sendDebouncedReplySequenceWithRetry(sock, record.from, record.senderNumber, bubbles, {
+          chatId: record.chatId,
+          sequence,
+          mode: 'recovery',
+          messageId: record.messageId,
+          sendOptions: { skipQuoted: true },
+          fastFirstReply: true
+        });
+        if (!sent.length) throw new Error('recovery_send_failed');
+        await saveHistory(record.senderNumber, 'assistant', sent.map(item => item.text).join('\n.\n'));
+        markPendingInboundDone(record.key, 'replied', 'recovery_sent');
+        logEvent('pending_inbound_recovery_sent', {
+          userNumber: record.senderNumber,
+          chatId: record.chatId,
+          messageId: record.messageId,
+          bubbles: sent.length,
+          intent: aiMeta.intent,
+          agent: aiMeta.agent
+        });
+      } catch (e) {
+        record.lastError = e.message;
+        record.updatedAt = Date.now();
+        persistPendingInboundRecords();
+        lastInboundRecoveryError = e.message;
+        log('WARN', `Pending inbound recovery failed ${record.senderNumber}: ${e.message}`);
+      }
+    }
+    if (pendingInboundRecords.length) schedulePendingInboundRecovery(PENDING_INBOUND_RECOVERY_DELAY_MS);
+  } finally {
+    pendingInboundRecoveryRunning = false;
+  }
 }
 
 function isRetryableSendFailure(errorText = '') {
@@ -244,7 +459,7 @@ function armConnectionWatchdog(generation) {
     log('WARN', 'WA connect watchdog fired after ' + WA_CONNECT_WATCHDOG_MS + 'ms; restarting stuck socket');
     stopCurrentSocket();
     setWAStatus('disconnected', 'connect_watchdog_timeout');
-    scheduleReconnect(1000);
+    scheduleBackoffReconnect('connect_watchdog_timeout');
   }, WA_CONNECT_WATCHDOG_MS);
 }
 
@@ -273,13 +488,19 @@ function resetAuthDir() {
   }
 }
 
-function scheduleReconnect(delayMs = 5000) {
+function scheduleReconnect(delayMs = 5000, reason = "scheduled") {
   if (reconnectTimer) clearTimeout(reconnectTimer);
+  lastReconnectReason = String(reason || "scheduled");
+  lastReconnectDelayMs = Math.max(0, delayMs);
   reconnectDueAt = Date.now() + delayMs;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     reconnectDueAt = null;
-    connectToWhatsApp();
+    connectToWhatsApp().catch(error => {
+      log("ERROR", "WA reconnect crashed: " + error.message);
+      setWAStatus("disconnected", "reconnect_crashed:" + error.message);
+      scheduleBackoffReconnect("reconnect_crashed");
+    });
   }, delayMs);
 }
 
@@ -296,6 +517,29 @@ function resetReconnectBackoff() {
   reconnectBackoffAttempt = 0;
 }
 
+function recordReconnectEvent(reason, delayMs) {
+  const now = Date.now();
+  reconnectEvents.push({
+    reason: String(reason || "unknown"),
+    delayMs: Math.max(0, delayMs || 0),
+    at: new Date(now).toISOString()
+  });
+  const cutoff = now - 15 * 60 * 1000;
+  while (reconnectEvents.length && Date.parse(reconnectEvents[0].at) < cutoff) reconnectEvents.shift();
+  if (reconnectEvents.length > 100) reconnectEvents.splice(0, reconnectEvents.length - 100);
+}
+
+function reconnectSummary() {
+  const now = Date.now();
+  const recent = reconnectEvents.filter(item => Date.parse(item.at) >= now - 15 * 60 * 1000);
+  return {
+    last15m: recent.length,
+    lastReason: recent.length ? recent[recent.length - 1].reason : lastReconnectReason,
+    lastDelayMs: recent.length ? recent[recent.length - 1].delayMs : lastReconnectDelayMs,
+    recent: recent.slice(-5)
+  };
+}
+
 function scheduleBackoffReconnect(reason) {
   const backoffSteps = String(process.env.WA_RECONNECT_BACKOFF_MS || '5000,15000,30000,60000,120000')
     .split(',')
@@ -303,10 +547,13 @@ function scheduleBackoffReconnect(reason) {
     .filter(value => Number.isFinite(value) && value > 0);
   const steps = backoffSteps.length ? backoffSteps : [5000, 15000, 30000, 60000, 120000];
   const index = Math.min(reconnectBackoffAttempt, steps.length - 1);
-  const delayMs = steps[index];
+  const baseDelayMs = steps[index];
+  const jitterMs = WA_RECONNECT_JITTER_MS ? Math.floor(Math.random() * WA_RECONNECT_JITTER_MS) : 0;
+  const delayMs = baseDelayMs + jitterMs;
   reconnectBackoffAttempt += 1;
-  log('WARN', 'Connection closed (' + (reason || 'unknown') + '), reconnecting in ' + Math.round(delayMs / 1000) + 's... backoffAttempt=' + reconnectBackoffAttempt);
-  scheduleReconnect(delayMs);
+  recordReconnectEvent(reason || 'unknown', delayMs);
+  log('WARN', 'Connection closed (' + (reason || 'unknown') + '), reconnecting in ' + Math.round(delayMs / 1000) + 's... backoffAttempt=' + reconnectBackoffAttempt + ' baseDelayMs=' + baseDelayMs + ' jitterMs=' + jitterMs);
+  scheduleReconnect(delayMs, reason || 'unknown');
 }
 
 function isTransientNetworkClose(errorDetail, errorMessage = '') {
@@ -327,6 +574,30 @@ function cleanupSessions() {
     }
   }
   if (cleaned > 0) log('INFO', `Cleaned ${cleaned} expired sessions`);
+}
+
+function uniqueOrderSessionKeys(...values) {
+  const keys = [];
+  for (const value of values) {
+    const key = String(value || '').trim();
+    if (key && !keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
+function orderSessionKeys(from, rawFrom, senderNumber) {
+  const phoneJid = phoneJidFromNumber(senderNumber);
+  const cleanFrom = cleanNumber(from);
+  const cleanRaw = cleanNumber(rawFrom);
+  return uniqueOrderSessionKeys(from, rawFrom, phoneJid, cleanFrom, cleanRaw, normalizePhoneNumber(senderNumber));
+}
+
+function adoptOrderSessionAlias(primaryKey, aliases) {
+  if (!primaryKey || orderSessions[primaryKey]) return;
+  const sourceKey = (aliases || []).find(key => key && key !== primaryKey && orderSessions[key]);
+  if (!sourceKey) return;
+  setOrderSession(primaryKey, { ...orderSessions[sourceKey], lastActivity: Date.now() });
+  log('INFO', 'Order session alias adopted ' + sourceKey + ' -> ' + primaryKey);
 }
 
 // Jalankan cleanup setiap 5 menit
@@ -766,7 +1037,9 @@ async function handleOrderFlow(from, text, sock, senderNumber) {
       try {
         const r = await axios.get(`${ADMIN_URL}/api/public/products`, axiosConfig);
         session.data.productList = r.data;
-      } catch (e) { }
+      } catch (e) {
+        log('WARN', `Gagal ambil product list saat order flow ${senderNumber}: ${e.message}`);
+      }
     }
     const qtyFromText = parseQuantity(text);
     if (qtyFromText && session.data.productList?.length === 1) {
@@ -815,7 +1088,9 @@ async function handleOrderFlow(from, text, sock, senderNumber) {
         const price = parseInt(pm[pm.length - 1].replace(/\./g, ''));
         total = `Rp ${(price * parseInt(d.quantity)).toLocaleString('id-ID')}`;
       }
-    } catch (e) { }
+    } catch (e) {
+      log('WARN', `Gagal hitung total order lokal ${senderNumber}: ${e.message}`);
+    }
     session.data.total = total;
     reply = `CS Syifa rangkum pesanannya ya Kak:\n\nNama: ${d.user_name}\nHP: ${d.phone}\nAlamat: ${d.address}\nProduk: ${d.product}\nJumlah: ${d.quantity}\nTotal: ${total}\nCatatan: ${d.notes || '-'}\n\nKetik *"konfirmasi"* kalau data sudah benar, atau *"batal"* kalau ingin dibatalkan.`;
   } else if (step === 'confirm') {
@@ -840,7 +1115,7 @@ async function handleOrderFlow(from, text, sock, senderNumber) {
         }
         const res = await axios.post(`${ADMIN_URL}/api/orders`, {
           timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
-          user_number: cleanNumber(from),
+          user_number: senderNumber,
           user_name: d.user_name,
           phone: d.phone,
           address: d.address,
@@ -857,7 +1132,7 @@ async function handleOrderFlow(from, text, sock, senderNumber) {
           warehouse_name: d.warehouse_name || '',
           shipping_audit: d.shipping_audit || {},
           source: d.source || 'WhatsApp',
-          idempotency_key: d.idempotency_key || `${cleanNumber(from)}-${session.startedAt || session.lastActivity}`
+          idempotency_key: d.idempotency_key || `${senderNumber}-${session.startedAt || session.lastActivity}`
         }, axiosConfig);
         const orderId = res.data.order_id;
         const paymentLabel = d.payment || ((String(d.notes || '').match(/Pembayaran:\s*([^\n]+)/i) || [])[1]) || '-';
@@ -882,7 +1157,7 @@ async function handleOrderFlow(from, text, sock, senderNumber) {
             quantity: d.quantity,
             total: d.total,
             notes: d.notes,
-            user_wa: cleanNumber(from)
+            user_wa: senderNumber
           }, axiosConfig);
         } catch (e) {
           log('WARN', `Order #${orderId} tersimpan, notifikasi gagal: ${e.message}`);
@@ -898,7 +1173,9 @@ async function handleOrderFlow(from, text, sock, senderNumber) {
             state_confidence: 'high',
             last_order_id: String(orderId)
           }, `Order #${orderId}: ${d.product}`);
-        } catch (e) { }
+        } catch (e) {
+          log('WARN', `Gagal simpan profile post-order ${senderNumber}: ${e.message}`);
+        }
         log('INFO', `Order #${orderId} confirmed`);
       } catch (e) {
         log('ERROR', `Order save error: ${e.message}`);
@@ -1230,8 +1507,20 @@ async function processDebouncedBatch({ debounceBatch }) {
   let dbHistory = [];
   let profile = {};
   const combinedMessageId = (debounceBatch.usedIds || batchMessages.map(item => item.id)).join(',');
+  const pendingInboundKeyValue = upsertPendingInboundBatch({
+    debounceBatch,
+    from,
+    rawFrom,
+    senderNumber,
+    userName,
+    text: combinedText,
+    messageId: combinedMessageId,
+    batchMessages
+  });
   const guard = { chatId: debounceBatch.chatId, runId: debounceBatch.runId, messageId: combinedMessageId };
   const quoted = rawFrom && rawFrom !== from ? null : quotedMessageForMessage(from, lastBubble.msg || firstBubble.msg);
+  const sessionAliases = orderSessionKeys(from, rawFrom, senderNumber);
+  adoptOrderSessionAlias(from, sessionAliases);
 
   logEvent('inbound_batch', {
     userNumber: senderNumber,
@@ -1262,6 +1551,7 @@ async function processDebouncedBatch({ debounceBatch }) {
     const activeHandoff = await getActiveHandoff(senderNumber);
     if (activeHandoff) {
       log('INFO', `AI paused for ${senderNumber}; active handoff #${activeHandoff.id || '-'}`);
+      markPendingInboundDone(pendingInboundKeyValue, 'skipped_handoff', String(activeHandoff.id || 'active_handoff'));
       return true;
     }
 
@@ -1311,6 +1601,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         debounceGuard: guard
       });
       await saveHistory(senderNumber, 'assistant', reply);
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'general_question_start');
       log('INFO', `General question start reply used for ${senderNumber}`);
       return true;
     }
@@ -1319,9 +1610,11 @@ async function processDebouncedBatch({ debounceBatch }) {
     const activeOrderStep = String(orderSessions[from]?.step || '');
     if (activeOrderStep === 'confirm' || activeOrderStep === 'revision_confirm') {
       await handleOrderFlow(from, combinedText, sock, senderNumber);
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'order_flow');
       return true;
     }
     if (await handleStructuredOrderForm(from, combinedText, sock, senderNumber)) {
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'structured_order_form');
       return true;
     }
     if (looksLikeIncomingOrderData(combinedText, orderSeedFields)) {
@@ -1337,6 +1630,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         debounceGuard: guard
       });
       await saveHistory(senderNumber, 'assistant', orderStatusReply);
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'order_status');
       return true;
     }
 
@@ -1366,6 +1660,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         sendOptions: { skipQuoted: true }
       });
       await saveHistory(senderNumber, 'assistant', reply);
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'order_start_template');
       const orderProfileUpdates = {
         active_flow: 'order',
         active_stage: 'awaiting_order_form',
@@ -1409,6 +1704,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         debounceGuard: guard
       });
       await saveHistory(senderNumber, 'assistant', reply);
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'package_order_shortcut');
       await saveProfile(senderNumber, {
         active_flow: 'order',
         active_stage: 'awaiting_order_form',
@@ -1438,6 +1734,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         sendOptions: { skipQuoted: true }
       });
       await saveHistory(senderNumber, "assistant", reply);
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'product_photo');
       if (mediaItem) {
         try {
           log("INFO", "Product photo local route media queued: " + mediaItem.type + ":" + mediaItem.id);
@@ -1462,6 +1759,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         debounceGuard: guard
       });
       await saveHistory(senderNumber, 'assistant', reply);
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'side_effect');
       log('INFO', 'Side-effect FAQ reply used for ' + senderNumber);
       return true;
     }
@@ -1482,6 +1780,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         debounceGuard: guard
       });
       await saveHistory(senderNumber, 'assistant', reply);
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'order_side_question');
       log('INFO', `Order session side question answered for ${senderNumber}`);
       return true;
     }
@@ -1502,7 +1801,10 @@ async function processDebouncedBatch({ debounceBatch }) {
       const canStartOrder = shouldStartOrderFlow(combinedText, dbHistory, profile);
 
       const handledRevision = await startOrderRevisionDraft(from, combinedText, sock, senderNumber);
-      if (handledRevision) return true;
+      if (handledRevision) {
+        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'order_revision_draft');
+        return true;
+      }
 
       if (intent === 'order' && !canStartOrder) {
         log('INFO', 'Order intent held for consultation context');
@@ -1522,6 +1824,7 @@ async function processDebouncedBatch({ debounceBatch }) {
           debounceGuard: guard
         });
         await saveHistory(senderNumber, 'assistant', reply);
+        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'legacy_order_intent');
         return true;
       }
 
@@ -1535,6 +1838,7 @@ async function processDebouncedBatch({ debounceBatch }) {
           debounceGuard: guard
         });
         await saveHistory(senderNumber, 'assistant', reply);
+        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'greeting_only_start');
         await saveProfile(senderNumber, {
           active_flow: 'order',
           active_stage: 'awaiting_order_form',
@@ -1562,6 +1866,7 @@ async function processDebouncedBatch({ debounceBatch }) {
           debounceGuard: guard
         });
         await saveHistory(senderNumber, 'assistant', consultationFollowupReply);
+        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'consultation_followup');
         log('INFO', `Consultation follow-up reply preferred over FAQ-first for ${senderNumber}`);
         return true;
       }
@@ -1593,6 +1898,7 @@ async function processDebouncedBatch({ debounceBatch }) {
           debounceGuard: guard
         });
         await saveHistory(senderNumber, 'assistant', faqMultiTopicReply);
+        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'faq_multi_topic');
         if (isConsultOnlyRequest(combinedText)) {
           await saveProfile(senderNumber, consultationResetProfileUpdates(), '');
         }
@@ -1619,6 +1925,7 @@ async function processDebouncedBatch({ debounceBatch }) {
             debounceGuard: guard
           });
           await saveHistory(senderNumber, 'assistant', reply);
+          markPendingInboundDone(pendingInboundKeyValue, 'replied', 'faq_first');
           log('INFO', `FAQ-first reply used for ${senderNumber}: ${faqFirstMatch.id || faqFirstMatch.question || '-'}`);
 
           if (faqFirstMatch.image_url) {
@@ -1646,6 +1953,7 @@ async function processDebouncedBatch({ debounceBatch }) {
           debounceGuard: guard
         });
         await saveHistory(senderNumber, 'assistant', shippingQuoteReply);
+        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'shipping_quote');
         return true;
       }
 
@@ -1681,6 +1989,7 @@ async function processDebouncedBatch({ debounceBatch }) {
           debounceGuard: guard
         });
         await saveHistory(senderNumber, 'assistant', templateReply);
+        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'local_template');
         if (isConsultOnlyRequest(combinedText)) {
           await saveProfile(senderNumber, consultationResetProfileUpdates(), '');
         }
@@ -1710,7 +2019,9 @@ async function processDebouncedBatch({ debounceBatch }) {
         companyInfo = { name: s.company_name || 'Sukumba', location: s.company_location || 'Sumbawa, NTB', hours: s.company_hours || 'Senin-Sabtu 08:00-17:00' };
         products = pRes.data; faqs = fRes.data; testimonials = tRes.data;
         if (aiSystemRes) companyInfo.aiSystemContext = aiSystemRes;
-      } catch (e) { }
+      } catch (e) {
+        log('WARN', `Gagal ambil knowledge context admin untuk ${senderNumber}: ${e.message}`);
+      }
 
       const { products: rp, faqs: rf, testimonials: rt } = findRelevantContext(combinedText, products, faqs, testimonials);
 
@@ -1735,7 +2046,9 @@ async function processDebouncedBatch({ debounceBatch }) {
           orderContext = '\nRIWAYAT PESANAN:\n';
           userOrders.slice(0, 3).forEach(o => { orderContext += `- Order #${o.id}: ${o.product}, Status:${o.status}\n`; });
         }
-      } catch (e) { }
+      } catch (e) {
+        log('WARN', `Gagal ambil riwayat order untuk AI context ${senderNumber}: ${e.message}`);
+      }
 
       const photoCatalog = [];
       rp.forEach(p => { if (p.image_url) photoCatalog.push({ type: 'product', id: p.id, name: p.name, url: p.image_url }); });
@@ -1906,7 +2219,10 @@ async function processDebouncedBatch({ debounceBatch }) {
         mode: 'ai',
         debounceGuard: guard
       });
-      if (sent.length) await saveHistory(senderNumber, 'assistant', sent.map(item => item.text).join('\n.\n'));
+      if (sent.length) {
+        await saveHistory(senderNumber, 'assistant', sent.map(item => item.text).join('\n.\n'));
+        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'ai_reply_sent');
+      }
       const failedBubbles = Array.isArray(sent.failedBubbles) ? sent.failedBubbles : [];
       const retryableFailedBubbles = failedBubbles.filter(item => isRetryableSendFailure(item.reason));
       if (sent.length) {
@@ -1967,7 +2283,9 @@ async function processDebouncedBatch({ debounceBatch }) {
           user_message: combinedText, ai_response: aiReply,
           kb_context: knowledgeContext.substring(0, 300)
         }, axiosConfig);
-      } catch (e) { }
+      } catch (e) {
+        log('WARN', `Gagal simpan log conversation ${senderNumber}: ${e.message}`);
+      }
 
       return true;
     } catch (err) {
@@ -1998,6 +2316,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         fastFirstReply: true
       });
       await saveHistory(senderNumber, 'assistant', fallbackReply);
+      markPendingInboundDone(pendingInboundKeyValue, 'replied', 'fallback_reply');
       return true;
     }
   } finally {
@@ -2014,6 +2333,7 @@ async function connectToWhatsApp() {
   clearConnectionTimers();
   lastQR = null;
   isReady = false;
+  connectStartedAt = new Date().toISOString();
   setWAStatus('connecting', 'starting_socket');
   armConnectionWatchdog(generation);
 
@@ -2031,16 +2351,16 @@ async function connectToWhatsApp() {
       markOnlineOnConnect: false,
       syncFullHistory: false,
       shouldSyncHistoryMessage: () => true,
-      defaultQueryTimeoutMs: 60000,
-      qrTimeout: 120000,
-      keepAliveIntervalMs: 30000,
-      connectTimeoutMs: 60000
+      defaultQueryTimeoutMs: WA_DEFAULT_QUERY_TIMEOUT_MS,
+      qrTimeout: WA_QR_TIMEOUT_MS,
+      keepAliveIntervalMs: WA_KEEPALIVE_INTERVAL_MS,
+      connectTimeoutMs: WA_SOCKET_CONNECT_TIMEOUT_MS
     });
     sock = currentSock;
   } catch (e) {
     log('ERROR', `Failed to start WA socket: ${e.message}`);
     setWAStatus('disconnected', `start_failed:${e.message}`);
-    scheduleReconnect(5000);
+    scheduleBackoffReconnect('start_failed');
     return;
   }
 
@@ -2206,6 +2526,10 @@ async function connectToWhatsApp() {
     }
     const { connection, lastDisconnect, qr } = update;
     if (qr) {
+      if (connectWatchdogTimer) {
+        clearTimeout(connectWatchdogTimer);
+        connectWatchdogTimer = null;
+      }
       manualQrFastRetryUntil = 0;
       lastQR = qr;
       isReady = false;
@@ -2217,6 +2541,10 @@ async function connectToWhatsApp() {
       }
     }
     if (connection === 'open') {
+      if (connectWatchdogTimer) {
+        clearTimeout(connectWatchdogTimer);
+        connectWatchdogTimer = null;
+      }
       connectedUser = currentSock.user || null;
       const dynamicWaNumber = await fetchDynamicWaNumber(log);
       const expectedNumber = normalizePhoneNumber(dynamicWaNumber);
@@ -2227,7 +2555,7 @@ async function connectToWhatsApp() {
         setWAStatus("wrong_number", `connected:${actualNumber}:expected:${expectedNumber}`);
         try { currentSock.logout(); } catch (e) { log("WARN", `Logout wrong WA number failed: ${e.message}`); }
         resetAuthDir();
-        scheduleReconnect(3000);
+        scheduleReconnect(3000, 'short_reconnect');
         return;
       }
 
@@ -2241,9 +2569,14 @@ async function connectToWhatsApp() {
         isReady = true;
         setWAStatus('connected', 'ready');
         schedulePendingReplyDrain(0);
+        schedulePendingInboundRecovery(0);
       }, 5000);
     }
     if (connection === 'close') {
+      if (connectWatchdogTimer) {
+        clearTimeout(connectWatchdogTimer);
+        connectWatchdogTimer = null;
+      }
       isReady = false;
       connectedUser = null;
       lastQR = null;
@@ -2254,23 +2587,23 @@ async function connectToWhatsApp() {
       const reason = lastDisconnect?.error?.output?.statusCode;
       const errorDetail = summarizeBaileysError(lastDisconnect?.error);
       lastDisconnectCode = reason || null;
+      lastDisconnectDetail = errorDetail;
       setWAStatus('disconnected', `closed:${reason || 'unknown'}:${lastDisconnect?.error?.message || '-'}`);
       log('WARN', `Connection close detail: ${errorDetail}`);
       if (reason === DisconnectReason.loggedOut) {
         log('WARN', 'Connection logged out, resetting auth and waiting for QR');
         resetAuthDir();
-        scheduleReconnect(3000);
+        scheduleReconnect(3000, 'short_reconnect');
       } else if (isManualQrFastRetryActive()) {
         log('WARN', 'Connection closed (' + (reason || 'unknown') + ') during manual QR flow, retrying quickly');
         resetReconnectBackoff();
-        scheduleReconnect(2000);
+        scheduleReconnect(2000, 'quick_reconnect');
       } else if ((reason === DisconnectReason.timedOut || reason === 408) && isTransientNetworkClose(errorDetail, lastDisconnect?.error?.message)) {
         log('WARN', 'Connection closed (' + reason + ') due to transient network/DNS issue, using backoff reconnect');
         scheduleBackoffReconnect(reason);
       } else if (reason === DisconnectReason.timedOut || reason === 408 || reason === DisconnectReason.restartRequired) {
-        log('INFO', 'Connection closed (' + reason + '), reconnecting quickly for QR/restart flow');
-        resetReconnectBackoff();
-        scheduleReconnect(2000);
+        log('WARN', 'Connection closed (' + reason + '), using backoff reconnect to avoid rapid socket churn');
+        scheduleBackoffReconnect(reason);
       } else {
         scheduleBackoffReconnect(reason);
       }
@@ -2288,8 +2621,11 @@ app.post('/send-message', requireInternalAuth, async (req, res) => {
   if (!cleanTo || !cleanMessage) return res.status(400).json({ success: false, error: 'Nomor tujuan dan pesan wajib diisi' });
   if (!sock || !isReady) return res.status(503).json({ success: false, error: 'WA not ready' });
   try {
-    const jid = cleanTo.includes('@') ? cleanTo : cleanTo + '@s.whatsapp.net';
+    const normalizedTo = cleanTo.includes("@") ? cleanTo : normalizePhoneNumber(cleanTo);
+    if (!normalizedTo) return res.status(400).json({ success: false, error: "Nomor tujuan tidak valid" });
+    const jid = normalizedTo.includes("@") ? normalizedTo : normalizedTo + "@s.whatsapp.net";
     const result = await sendMessageWithDelay(sock, jid, { text: cleanMessage }, { skipDelay: true });
+    if (!result) return res.status(502).json({ success: false, error: sendMessageWithDelay.lastErrorSummary || "Gagal mengirim pesan WhatsApp" });
     res.json({ success: true, messageId: result && result.key ? result.key.id : null });
   } catch (e) {
     log('ERROR', `send-message failed: ${summarizeBaileysError(e)}`);
@@ -2306,8 +2642,15 @@ app.get('/wa-status', requireInternalAuth, (req, res) => res.json({
   hasSocket: !!sock,
   reconnecting: !!reconnectTimer,
   pendingReplyQueue: pendingReplyQueue.length,
+  pendingInbound: pendingInboundSummary(),
   retryInMs: reconnectDueAt ? Math.max(0, reconnectDueAt - Date.now()) : 0,
   lastDisconnectCode,
+  lastDisconnectDetail,
+  connectStartedAt,
+  reconnectBackoffAttempt,
+  lastReconnectReason,
+  lastReconnectDelayMs,
+  reconnectSummary: reconnectSummary(),
   connectedUser
 }));
 
@@ -2343,7 +2686,7 @@ app.post('/wa-reconnect', requireInternalAuth, async (req, res) => {
     lastDisconnectCode = null;
     armManualQrFastRetry();
     setWAStatus('connecting', 'manual_reconnect_reset_auth');
-    setTimeout(connectToWhatsApp, 800);
+    setTimeout(() => connectToWhatsApp().catch(error => { log('ERROR', 'Manual reconnect failed: ' + error.message); scheduleBackoffReconnect('manual_reconnect_failed'); }), 800);
     res.json({ success: true, status: waStatus, detail: waStatusDetail });
   } catch (e) { res.status(500).json({ success: false, error: e.message }); }
 });
@@ -2359,7 +2702,7 @@ app.post('/wa-reset-session', requireInternalAuth, async (req, res) => {
     lastDisconnectCode = null;
     armManualQrFastRetry();
     setWAStatus('connecting', 'manual_reset_session');
-    setTimeout(connectToWhatsApp, 800);
+    setTimeout(() => connectToWhatsApp().catch(error => { log('ERROR', 'Manual reconnect failed: ' + error.message); scheduleBackoffReconnect('manual_reconnect_failed'); }), 800);
     res.json({ success: true, status: waStatus, detail: waStatusDetail });
   } catch (e) { res.status(500).json({ success: false, error: e.message }); }
 });
@@ -2373,8 +2716,16 @@ app.get('/health', (req, res) => res.json({
   isReady,
   hasQR: lastQR !== null,
   reconnecting: !!reconnectTimer,
+  pendingReplyQueue: pendingReplyQueue.length,
+  pendingInbound: pendingInboundSummary(),
   retryInMs: reconnectDueAt ? Math.max(0, reconnectDueAt - Date.now()) : 0,
   lastDisconnectCode,
+  lastDisconnectDetail,
+  connectStartedAt,
+  reconnectBackoffAttempt,
+  lastReconnectReason,
+  lastReconnectDelayMs,
+  reconnectSummary: reconnectSummary(),
   connectedUser
 }));
 
@@ -2383,5 +2734,8 @@ app.get('/health', (req, res) => res.json({
 // ------------------------------------------------------------------
 app.listen(PORT, () => {
   log('INFO', `WA Gateway v2.6-save-creds-scope-fix on port ${PORT}`);
-  connectToWhatsApp();
+  connectToWhatsApp().catch(error => {
+    log('ERROR', 'Initial WA connect failed: ' + error.message);
+    scheduleBackoffReconnect('initial_connect_failed');
+  });
 });

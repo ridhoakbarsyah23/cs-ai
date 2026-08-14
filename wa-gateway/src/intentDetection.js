@@ -691,10 +691,11 @@ function localConsultationReply(text, history = [], profile = {}) {
   const context = `${lower} ${historyText} ${profileText}`;
   const previousContext = `${historyText} ${profileText}`;
   const vitalityContext = localVitalityContextFromHistory(history, profile);
-  const vitalityFollowup = localVitalityFollowupReply(text, history, profile);
-  if (vitalityFollowup) return vitalityFollowup;
   const hasPain = /\b(pegal|pegel|pagel|linu|ngilu|remuk|nyeri|sakit|kaku|kemeng|encok|remuk|cekot|cenut|nyut|kram|keram|ketarik|sendi|otot|lutut|dengkul|pinggang|pinggul|punggung|bahu|pundak|leher|kaki|betis|paha|telapak|kesemutan|kesmutan|kebas|baal)\b/i.test(lower);
-  const hasMaleVitality = /\b(burung|mr\s*p|alat\s+vital|ereksi|kurang\s+keras|gak\s+keras|ga\s+keras|tidak\s+keras|loyo|letoy|vitalitas|gairah|libido|cepat\s+keluar|cepet\s+keluar|ejakulasi|stamina\s+(pria|hubungan|ranjang))\b/i.test(lower);
+  const negatedVitality = /\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:ke\s+)?(?:arah\s+)?(?:masalah\s+)?(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b|\b(?:sendi|otot|pegal|pegel|linu|nyeri|sakit|lutut|kaki|pinggang|punggung|bahu)\b.{0,60}\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b/i.test(lower);
+  const vitalityFollowup = (!hasPain && !negatedVitality) ? localVitalityFollowupReply(text, history, profile) : '';
+  if (vitalityFollowup) return vitalityFollowup;
+  const hasMaleVitality = !negatedVitality && /\b(burung|mr\s*p|alat\s+vital|ereksi|kurang\s+keras|gak\s+keras|ga\s+keras|tidak\s+keras|loyo|letoy|vitalitas|gairah|libido|cepat\s+keluar|cepet\s+keluar|ejakulasi|stamina\s+(pria|hubungan|ranjang))\b/i.test(lower);
   const hasGeneralStamina = /\b(stamina|capek|cape|lelah|lemes|kurang\s+tenaga|mudah\s+drop|drop|badan\s+kurang\s+fit|tenaga\s+menurun)\b/i.test(lower) && !hasMaleVitality;
   const hasDigestive = /\b(maag|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|perut\s+begah|begah|kembung|mual|enek|eneg|asam\s+lambung\s+naik|asam\s+naik|sendawa|mulut\s+pahit|tenggorokan\s+panas|dada\s+panas|heartburn)\b/i.test(lower);
   const rawDigestiveDuration = /\b(?:sudah|udah|udh|selama|sekitar|kurang\s+lebih|kira\s*kira|kurleb)?\s*\d{1,2}\s*(hari|minggu|mingguan|bulan|bulanan|tahun|thn|th)\b/i.test(lower);

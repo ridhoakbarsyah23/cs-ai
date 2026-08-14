@@ -115,6 +115,40 @@ class ResponseQualityRegressionTest(unittest.TestCase):
         self.assertEqual(updates.get("duration"), "")
 
 
+
+    def test_pain_correction_with_negated_vitality_stays_general_health(self):
+        profile = {
+            "active_flow": "consultation",
+            "conversation_mode": "consultation",
+            "consultation_topic": "male_vitality",
+            "topic": "male_vitality",
+            "complaint": "",
+            "complaint_detail": "tapi saya keluhannya sendi",
+            "last_question_id": "ask_age_duration",
+            "pending_slot": "age_duration",
+        }
+        history = [
+            {"role": "user", "content": "Untuk keluhan saya nyeri sendi kak"},
+            {"role": "assistant", "content": "nyeri di sendi ya. Sudah berapa lama terasa Kak?"},
+            {"role": "user", "content": "sudah 1 bulan dan terasa pas pagi hari"},
+            {"role": "assistant", "content": "nyeri di sendi sudah sekitar 1 bulan ya. Ada bengkak atau kesemutan tidak Kak?"},
+            {"role": "user", "content": "tapi saya keluhannya sendi"},
+            {"role": "assistant", "content": "pegal/linu di sendi ya. Boleh tahu keluhan ini sudah berapa lama, Kak?"},
+        ]
+
+        payload = self.ask("saya keluhannya sendi bukan vitalitas", history=history, profile=profile)
+        content = self.reply_text(payload).lower()
+        updates = payload["_meta"].get("profile_updates", {})
+
+        self.assertIn("sendi", content)
+        self.assertNotIn("vitalitas pria", content)
+        self.assertNotIn("ereksi", content)
+        self.assertNotIn("cepat keluar", content)
+        self.assertNotIn("gairah", content)
+        self.assertNotIn("stamina hubungan", content)
+        self.assertEqual(updates.get("consultation_topic"), "general_health")
+        self.assertEqual(updates.get("pending_slot"), "pain_detail")
+
     def test_health_hilang_timbul_is_not_delivery_complaint(self):
         from sukumba_core import operational_helpers
 
