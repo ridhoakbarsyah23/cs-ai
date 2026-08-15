@@ -1123,6 +1123,32 @@ async function loadHumanHandoffs(silent) {
   }
 }
 
+
+function formatHandoffLastOrder(order) {
+  order = order || {};
+  if (!order.id) return "Belum ada order";
+  var ref = order.public_order_id || ("#" + order.id);
+  var parts = [ref];
+  if (order.product) parts.push(order.product);
+  if (order.quantity) parts.push("Qty " + order.quantity);
+  if (order.total) parts.push(order.total);
+  if (order.status) parts.push("Status " + order.status);
+  if (order.payment_method) parts.push(order.payment_method);
+  return parts.join(" - ");
+}
+
+function setHandoffCustomerContext(context) {
+  context = context || {};
+  setHandoffText("handoff-lead-status", context.lead_status || "-");
+  setHandoffText("handoff-lead-priority", context.lead_priority || "-");
+  setHandoffText("handoff-message-count", String(context.message_count || 0));
+  setHandoffText("handoff-order-count", String(context.order_count || 0));
+  setHandoffText("handoff-context-updated", context.last_activity || "-");
+  setHandoffText("handoff-customer-summary", context.summary || "Belum ada ringkasan customer.");
+  setHandoffText("handoff-last-order", formatHandoffLastOrder(context.last_order));
+  setHandoffValue("handoff-lead-note", context.cs_note || "");
+}
+
 function selectHumanHandoff(ticketId) {
   var item = currentHandoffItems.find(function (entry) { return entry.id === ticketId; });
   if (!item) return;
@@ -1141,6 +1167,7 @@ function selectHumanHandoff(ticketId) {
   setHandoffText("handoff-ai-response", item.ai_response || "-");
   setHandoffValue("handoff-owner", item.owner || "");
   setHandoffValue("handoff-notes", item.notes || "");
+  setHandoffCustomerContext(item.customer_context || {});
   setHandoffValue("handoff-reply-message", "");
   var badge = document.getElementById("handoff-detail-status");
   if (badge) { badge.textContent = handoffStatusLabel(item.status); badge.className = handoffStatusClass(item.status); }
@@ -1269,6 +1296,7 @@ async function clearHumanHandoffSelection(skipConfirm) {
   setHandoffText("handoff-reason", "Pilih tiket untuk melihat alasan eskalasi.");
   setHandoffText("handoff-customer-message", "-");
   setHandoffText("handoff-ai-response", "-");
+  setHandoffCustomerContext({});
   setHandoffLiveStatus("Pilih tiket untuk melihat history.");
   var live = document.getElementById("handoff-live-history");
   if (live) live.innerHTML = '<div class="memory-empty">Pilih tiket untuk melihat percakapan realtime.</div>';
@@ -1276,6 +1304,7 @@ async function clearHumanHandoffSelection(skipConfirm) {
   document.querySelectorAll(".human-handoff-item").forEach(function (button) { button.classList.remove("active"); });
   setHandoffValue("handoff-owner", "");
   setHandoffValue("handoff-notes", "");
+  setHandoffValue("handoff-lead-note", "");
   setHandoffValue("handoff-reply-message", "");
   var badge = document.getElementById("handoff-detail-status");
   if (badge) { badge.textContent = "Belum dipilih"; badge.className = "learning-status-pill status-draft"; }
@@ -1292,7 +1321,12 @@ async function updateHumanHandoff(status, message, detail) {
     var res = await fetch("/api/ai-system/human-handoff/" + encodeURIComponent(selectedHandoffId), {
       method: "PUT",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({status: status || "", owner: handoffValue("handoff-owner"), notes: handoffValue("handoff-notes")})
+      body: JSON.stringify({
+        status: status || "",
+        owner: handoffValue("handoff-owner"),
+        notes: handoffValue("handoff-notes"),
+        lead_cs_note: handoffValue("handoff-lead-note")
+      })
     });
     var data = await res.json();
     if (!data.success) throw new Error(data.error || "Update handoff gagal");

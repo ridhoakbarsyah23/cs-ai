@@ -534,6 +534,90 @@ def handoff_status(user_number):
     return jsonify({'success': True, 'paused': bool(ticket), 'ticket': ticket})
 
 
+
+def _handoff_customer_context(conn, user_number):
+    normalized = normalize_wa_number(user_number)
+    variants = wa_number_variants(normalized)
+    if not variants:
+        return {
+            'user_number': normalized,
+            'lead_status': '',
+            'lead_priority': '',
+            'summary': '',
+            'cs_note': '',
+            'message_count': 0,
+            'order_count': 0,
+            'last_order': {},
+        }
+
+    placeholders = ','.join(['?'] * len(variants))
+    lead = conn.execute(
+        f'''SELECT user_number, status, priority, summary, cs_note, message_count, last_activity
+            FROM leads
+            WHERE user_number IN ({placeholders})
+            ORDER BY updated_at DESC, last_activity DESC
+            LIMIT 1''',
+        variants,
+    ).fetchone()
+    profile = conn.execute(
+        f'''SELECT summary, updated_at
+            FROM customer_profiles
+            WHERE user_number IN ({placeholders})
+            ORDER BY updated_at DESC
+            LIMIT 1''',
+        variants,
+    ).fetchone()
+    order_count = conn.execute(
+        f'''SELECT COUNT(*) AS count
+            FROM orders
+            WHERE user_number IN ({placeholders}) OR phone IN ({placeholders})''',
+        (*variants, *variants),
+    ).fetchone()['count']
+    last_order = conn.execute(
+        f'''SELECT id, public_order_id, product, quantity, status, payment_method,
+                   payment_status, fulfillment_status, total, timestamp, updated_at
+            FROM orders
+            WHERE user_number IN ({placeholders}) OR phone IN ({placeholders})
+            ORDER BY id DESC
+            LIMIT 1''',
+        (*variants, *variants),
+    ).fetchone()
+
+    lead_dict = dict(lead) if lead else {}
+    profile_summary = profile['summary'] if profile else ''
+    summary = lead_dict.get('summary') or profile_summary or ''
+    return {
+        'user_number': normalized,
+        'lead_status': lead_dict.get('status') or '',
+        'lead_priority': lead_dict.get('priority') or '',
+        'summary': summary,
+        'cs_note': lead_dict.get('cs_note') or '',
+        'message_count': int(lead_dict.get('message_count') or 0),
+        'last_activity': lead_dict.get('last_activity') or (profile['updated_at'] if profile else ''),
+        'order_count': int(order_count or 0),
+        'last_order': dict(last_order) if last_order else {},
+    }
+
+
+def _save_handoff_lead_note(conn, user_number, note):
+    normalized = normalize_wa_number(user_number)
+    if not normalized:
+        return
+    note = str(note or '').strip()[:2000]
+    now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    row = conn.execute('SELECT user_number FROM leads WHERE user_number=? LIMIT 1', (normalized,)).fetchone()
+    if row:
+        conn.execute('UPDATE leads SET cs_note=?, updated_at=? WHERE user_number=?', (note, now, normalized))
+    else:
+        conn.execute('''INSERT INTO leads
+                     (user_number, status, priority, cs_note, archived, source, first_seen_at,
+                      last_activity, last_user_message, last_ai_response, summary, message_count,
+                      last_stage_changed_at, created_at, updated_at)
+                     VALUES (?, 'Leads', 'Pantau Dulu', ?, 0, 'WhatsApp', ?, ?, '', '',
+                             'Lead dibuat dari catatan Human Handoff.', 0, ?, ?, ?)''',
+                  (normalized, note, now, now, now, now, now))
+
+
 @ai_system_bp.route('/api/ai-system/human-handoff', methods=['GET'])
 @login_required
 def handoff_list():
@@ -562,6 +646,7 @@ def handoff_list():
             item['latest_message_role'] = latest['role'] if latest else ''
             item['latest_message_time'] = latest['timestamp'] if latest else ''
             item['latest_message_preview'] = latest['content'] if latest else ''
+            item['customer_context'] = _handoff_customer_context(conn, item.get('user_number'))
         items.sort(key=lambda item: (int(item.get('latest_message_id') or 0), item.get('updated_at') or '', int(item.get('id') or 0)), reverse=True)
     return jsonify({'success': True, 'items': items, 'counts': counts, 'total': total, 'count': len(items)})
 
@@ -600,7 +685,10 @@ def handoff_update(ticket_id):
     if status and status not in allowed: return jsonify({'success': False, 'error': 'Status handoff tidak valid'}), 400
     now = datetime.now().strftime('%Y-%m-%d %H:%M:%S'); resolved_at = now if status in ('resolved','canceled','archived') else ''
     with get_db() as conn:
+        ticket = conn.execute('SELECT user_number FROM human_handoffs WHERE id=?', (ticket_id,)).fetchone()
         cur = conn.execute('UPDATE human_handoffs SET status=COALESCE(NULLIF(?, ""), status), owner=?, notes=?, updated_at=?, resolved_at=? WHERE id=?', (status, data.get('owner') or '', data.get('notes') or '', now, resolved_at, ticket_id))
+        if ticket and 'lead_cs_note' in data:
+            _save_handoff_lead_note(conn, ticket['user_number'], data.get('lead_cs_note'))
     return jsonify({'success': bool(cur.rowcount)})
 
 

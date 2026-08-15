@@ -567,6 +567,26 @@
               <div><span>Dibuat</span><strong id="handoff-created-at">-</strong></div>
               <div><span>Update</span><strong id="handoff-updated-at">-</strong></div>
             </div>
+            <div class="handoff-customer-context">
+              <div class="handoff-context-head">
+                <strong>Konteks Customer</strong>
+                <span id="handoff-context-updated">-</span>
+              </div>
+              <div class="handoff-context-grid">
+                <div><span>Status Lead</span><strong id="handoff-lead-status">-</strong></div>
+                <div><span>Prioritas Lead</span><strong id="handoff-lead-priority">-</strong></div>
+                <div><span>Total Chat</span><strong id="handoff-message-count">-</strong></div>
+                <div><span>Total Order</span><strong id="handoff-order-count">-</strong></div>
+              </div>
+              <div class="handoff-context-summary">
+                <span>Ringkasan</span>
+                <p id="handoff-customer-summary">Pilih tiket untuk melihat konteks customer.</p>
+              </div>
+              <div class="handoff-context-summary">
+                <span>Order Terakhir</span>
+                <p id="handoff-last-order">-</p>
+              </div>
+            </div>
             <div class="handoff-reason-box">
               <label class="label">Alasan Handoff</label>
               <div id="handoff-reason" class="handoff-text-box">Pilih tiket untuk melihat alasan eskalasi.</div>
@@ -598,6 +618,9 @@
               <div class="form-row"><label class="label">Catatan Internal CS</label><textarea class="textarea"
                   id="handoff-notes" rows="3"
                   placeholder="Catatan untuk tim internal. Tidak dikirim ke customer."></textarea></div>
+              <div class="form-row handoff-work-wide"><label class="label">Catatan Lead</label><textarea class="textarea"
+                  id="handoff-lead-note" rows="3"
+                  placeholder="Catatan customer yang ikut tampil di menu Leads."></textarea></div>
               <div class="form-row handoff-work-wide"><label class="label">Pesan Auto Balas ke Customer</label><textarea
                   class="textarea" id="handoff-reply-message" rows="4"
                   placeholder="Tulis pesan yang aman dikirim ke customer saat klik Auto Balas..."></textarea></div>
