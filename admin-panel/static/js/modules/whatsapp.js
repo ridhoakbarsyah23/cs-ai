@@ -69,7 +69,7 @@ function confirmWAAction(options) {
     overlay.id = "wa-confirm-overlay";
     overlay.className = "ai-confirm-overlay";
     overlay.innerHTML = '<div class="ai-confirm-dialog wa-confirm-dialog" role="dialog" aria-modal="true">'
-      + '<div class="ai-confirm-icon">' + escHtml(options.icon || "!") + '</div>'
+      + '<div class="ai-confirm-icon"><i data-lucide="' + escHtml(options.icon || "alert-triangle") + '" aria-hidden="true"></i></div>'
       + '<div class="ai-confirm-copy"><h3>' + escHtml(options.title || "Konfirmasi aksi WhatsApp") + '</h3>'
       + '<p>' + escHtml(options.message || "Lanjutkan aksi ini?") + '</p>'
       + (options.detail ? '<small>' + escHtml(options.detail) + '</small>' : '') + '</div>'
@@ -79,6 +79,7 @@ function confirmWAAction(options) {
       + '</div>'
       + '</div>';
     document.body.appendChild(overlay);
+    if (window.lucide) window.lucide.createIcons({ root: overlay });
 
     function close(value) {
       overlay.remove();
@@ -137,6 +138,24 @@ function startWALiveClock() {
   waLiveClockTimer = setInterval(updateWALiveClock, 1000);
 }
 
+function getWAConnectedNumber(user) {
+  var id = user && user.id ? String(user.id) : "";
+  var jid = id.split("@")[0].split(":")[0];
+  return jid.replace(/\D/g, "");
+}
+
+function formatWAConnectedNumber(user) {
+  var number = getWAConnectedNumber(user);
+  return number ? "+" + number : "-";
+}
+
+function setWAConnectedInfo(user) {
+  var numberEl = document.getElementById("wa-connected-number");
+  var nameEl = document.getElementById("wa-connected-name");
+  if (numberEl) numberEl.textContent = formatWAConnectedNumber(user);
+  if (nameEl) nameEl.textContent = user && user.name ? String(user.name) : "-";
+}
+
 function setWAStatusView(config) {
   var box = document.getElementById("wa-status-big");
   var qrSection = document.getElementById("qr-section");
@@ -163,6 +182,7 @@ function setWAStatusView(config) {
   });
   document.getElementById("wa-service-status").textContent = config.service;
   document.getElementById("wa-ai-status").textContent = config.ai;
+  setWAConnectedInfo(config.connectedUser || null);
   updateWALiveClock();
 
   sidebarDot.className = "dot " + config.state;
@@ -214,7 +234,7 @@ async function loadWAStatus(force, options) {
     var data = await res.json();
 
     if (data.status === "connected" && data.isReady) {
-      setWAStatusView({ state: "connected", icon: "check-circle-2", badge: "Terhubung", title: "WhatsApp siap digunakan", description: "AI Customer Service aktif dan siap menerima pesan pelanggan.", service: "Aktif dan stabil", ai: "Aktif", sidebar: "Terhubung", showQR: false, updatedAt: data.updatedAt });
+      setWAStatusView({ state: "connected", icon: "check-circle-2", badge: "Terhubung", title: "WhatsApp siap digunakan", description: "AI Customer Service aktif dan siap menerima pesan pelanggan.", service: "Aktif dan stabil", ai: "Aktif", sidebar: "Terhubung", showQR: false, updatedAt: data.updatedAt, connectedUser: data.connectedUser });
       if (qrInterval) { clearInterval(qrInterval); qrInterval = null; }
       return;
     }
@@ -274,7 +294,7 @@ async function showQR() {
 
 async function reconnectWA() {
   if (!(await confirmWAAction({
-    icon: "↻",
+    icon: "refresh-cw",
     title: "Hubungkan ulang WhatsApp?",
     message: "Gateway akan mencoba menyambungkan WhatsApp memakai session yang tersimpan.",
     detail: "Gunakan ini kalau WhatsApp belum siap tapi tidak ingin scan QR ulang.",
@@ -302,7 +322,7 @@ async function reconnectWA() {
 
 async function resetWASession() {
   if (!(await confirmWAAction({
-    icon: "▦",
+    icon: "qr-code",
     title: "Scan QR ulang?",
     message: "Session WhatsApp lama akan direset dan QR baru akan ditampilkan.",
     detail: "Pakai ini hanya kalau nomor memang perlu login ulang. Setelah reset, ponsel harus scan QR lagi.",
@@ -330,7 +350,7 @@ async function resetWASession() {
 
 async function disconnectWA() {
   if (!(await confirmWAAction({
-    icon: "!",
+    icon: "power",
     title: "Putuskan koneksi WhatsApp?",
     message: "AI Customer Service tidak akan menerima atau membalas pesan WhatsApp sampai koneksi dibuat kembali.",
     detail: "Session akan logout dari gateway ini.",

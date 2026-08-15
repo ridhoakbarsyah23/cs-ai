@@ -111,7 +111,7 @@ app = Flask(__name__)
 app.secret_key = SECRET_KEY
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
-STATIC_VERSION = "1785744760"
+STATIC_VERSION = "202608150400"
 
 @app.context_processor
 def inject_static_version():
