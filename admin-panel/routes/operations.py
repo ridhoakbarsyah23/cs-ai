@@ -1833,12 +1833,12 @@ def log_conversation():
     return jsonify({'success': True})
 
 
-LEAD_STATUSES = {'Leads', 'Repeat Order', 'Closing', 'Follow Up'}
+LEAD_STATUSES = {'Leads', 'Repeat Order', 'Closing', 'Follow Up', 'Loss', 'Tidak Closing'}
 LEAD_PRIORITIES = {'Segera Follow Up', 'Follow Up Normal', 'Pantau Dulu'}
 LEAD_CUSTOMER_TYPES = {'new', 'ordered'}
 LEAD_ACTIVITY_STATUSES = {'active', 'warm', 'loss'}
 LEAD_ACTIVE_DAYS = 30
-LEAD_LOSS_DAYS = 60
+LEAD_LOSS_DAYS = 90
 LEGACY_LEAD_STATUS_MAP = {
     'Baru': 'Leads',
     'Konsultasi': 'Follow Up',
@@ -1847,7 +1847,8 @@ LEGACY_LEAD_STATUS_MAP = {
     'Minat Order': 'Closing',
     'Menunggu Data': 'Closing',
     'Jadi Order': 'Repeat Order',
-    'Tidak Lanjut': 'Follow Up',
+    'Tidak Lanjut': 'Tidak Closing',
+    'Tidak Closing': 'Tidak Closing',
 }
 
 
@@ -1939,6 +1940,8 @@ def _lead_infer_priority(status, text):
         return 'Segera Follow Up'
     if status in {'Follow Up', 'Repeat Order'}:
         return 'Follow Up Normal'
+    if status in {'Loss', 'Tidak Closing'}:
+        return 'Pantau Dulu'
     return 'Pantau Dulu'
 
 
@@ -1960,28 +1963,112 @@ def _lead_activity_status(days_since):
     return 'loss'
 
 
-def _lead_completed_order_numbers(cursor):
-    rows = cursor.execute('''SELECT user_number, phone FROM orders
-                             WHERE COALESCE(status, '') != 'cancelled'
-                               AND (status='done' OR fulfillment_status='delivered' OR payment_status='paid')''').fetchall()
-    numbers = set()
+def _lead_order_metrics(cursor):
+    rows = cursor.execute('''SELECT id, user_number, phone, status, fulfillment_status, payment_status, timestamp, updated_at
+                             FROM orders
+                             WHERE COALESCE(status, '') != 'cancelled' ''').fetchall()
+    completed = {}
+    active = {}
     for row in rows:
+        order_at = row['timestamp'] or row['updated_at'] or ''
+        is_completed = row['status'] == 'done' or row['fulfillment_status'] == 'delivered' or row['payment_status'] == 'paid'
+        is_active = row['status'] == 'process'
         for key in ('user_number', 'phone'):
             for variant in wa_number_variants(row[key]):
-                numbers.add(variant)
-    return numbers
+                if is_completed:
+                    current = completed.get(variant)
+                    if not current or (order_at, row['id']) > (current.get('last_order_at') or '', current.get('last_order_id') or 0):
+                        completed[variant] = {
+                            'last_order_at': order_at,
+                            'last_order_id': row['id'],
+                        }
+                if is_active:
+                    active_metric = active.setdefault(variant, {'ids': set(), 'last_order_at': '', 'last_order_id': 0})
+                    active_metric['ids'].add(row['id'])
+                    if (order_at, row['id']) > (active_metric.get('last_order_at') or '', active_metric.get('last_order_id') or 0):
+                        active_metric['last_order_at'] = order_at
+                        active_metric['last_order_id'] = row['id']
+    return completed, active
+
+
+def _lead_completed_order_metrics(cursor):
+    completed, _active = _lead_order_metrics(cursor)
+    return completed
+
+
+def _lead_completed_order_numbers(cursor):
+    return set(_lead_completed_order_metrics(cursor).keys())
+
+
+def _lead_active_order_total(cursor):
+    row = cursor.execute("SELECT COUNT(*) AS count FROM orders WHERE status='process'").fetchone()
+    return int(row['count'] if row else 0)
 
 
 def _lead_attach_customer_metrics(cursor, items):
-    completed_order_numbers = _lead_completed_order_numbers(cursor)
+    completed_order_metrics, active_order_counts = _lead_order_metrics(cursor)
+    now = _lead_now()
     for item in items:
         variants = wa_number_variants(item.get('user_number'))
-        has_completed_order = any(variant in completed_order_numbers for variant in variants)
-        days_since = _lead_days_since(item.get('last_activity'))
+        order_metric = next((completed_order_metrics[variant] for variant in variants if variant in completed_order_metrics), None)
+        active_order_ids = set()
+        latest_active_order_at = ''
+        for variant in variants:
+            active_metric = active_order_counts.get(variant) or {}
+            active_order_ids.update(active_metric.get('ids') or set())
+            latest_active_order_at = max(latest_active_order_at, active_metric.get('last_order_at') or '')
+        active_order_count = len(active_order_ids)
+        has_active_order = active_order_count > 0
+        has_completed_order = bool(order_metric)
+        days_since_activity = _lead_days_since(item.get('last_activity'))
+        days_since_order = _lead_days_since(order_metric.get('last_order_at')) if order_metric else None
+        is_loss = has_completed_order and days_since_order is not None and days_since_order >= LEAD_LOSS_DAYS
+        previous_status = item.get('status') or 'Leads'
+        if has_active_order:
+            item['status'] = 'Closing'
+            item['priority'] = _lead_infer_priority('Closing', '')
+            if previous_status != 'Closing':
+                cursor.execute('''UPDATE leads
+                                  SET status='Closing', priority=?, last_stage_changed_at=?, updated_at=?
+                                  WHERE user_number=? AND COALESCE(status, '') != 'Closing' ''',
+                               (item['priority'], now, now, item['user_number']))
+                if cursor.rowcount:
+                    cursor.execute('''INSERT INTO lead_events (user_number, from_status, to_status, reason, actor, message, created_at)
+                                      VALUES (?, ?, 'Closing', ?, 'System', ?, ?)''',
+                                   (item['user_number'], previous_status, 'Ada pesanan aktif di menu Pesanan', 'Auto update Closing dari data pesanan', now))
+        elif is_loss:
+            item['status'] = 'Loss'
+            item['priority'] = _lead_infer_priority('Loss', '')
+            if previous_status != 'Loss':
+                cursor.execute('''UPDATE leads
+                                  SET status='Loss', priority=?, last_stage_changed_at=?, updated_at=?
+                                  WHERE user_number=? AND COALESCE(status, '') != 'Loss' ''',
+                               (item['priority'], now, now, item['user_number']))
+                if cursor.rowcount:
+                    cursor.execute('''INSERT INTO lead_events (user_number, from_status, to_status, reason, actor, message, created_at)
+                                      VALUES (?, ?, 'Loss', ?, 'System', ?, ?)''',
+                                   (item['user_number'], previous_status, 'Tidak ada pembelian ulang selama 3 bulan', 'Auto update Loss 90 hari tanpa repeat order', now))
+        elif previous_status == 'Loss' and has_completed_order:
+            item['status'] = 'Repeat Order'
+            item['priority'] = _lead_infer_priority('Repeat Order', '')
+            cursor.execute('''UPDATE leads
+                              SET status='Repeat Order', priority=?, last_stage_changed_at=?, updated_at=?
+                              WHERE user_number=? AND status='Loss' ''',
+                           (item['priority'], now, now, item['user_number']))
+            if cursor.rowcount:
+                cursor.execute('''INSERT INTO lead_events (user_number, from_status, to_status, reason, actor, message, created_at)
+                                  VALUES (?, 'Loss', 'Repeat Order', ?, 'System', ?, ?)''',
+                               (item['user_number'], 'Customer sudah melakukan pembelian ulang', 'Auto update dari Loss ke Repeat Order', now))
+        item['has_active_order'] = has_active_order
+        item['active_order_count'] = active_order_count
         item['has_completed_order'] = has_completed_order
         item['customer_type'] = 'ordered' if has_completed_order else 'new'
-        item['activity_status'] = _lead_activity_status(days_since)
-        item['days_since_last_activity'] = days_since
+        item['activity_status'] = 'loss' if is_loss else _lead_activity_status(days_since_activity)
+        item['days_since_last_activity'] = days_since_activity
+        item['days_since_last_order'] = days_since_order
+        item['last_active_order_at'] = latest_active_order_at
+        item['last_completed_order_at'] = order_metric.get('last_order_at') if order_metric else ''
+        item['sort_at'] = _lead_sort_value(item)
     return items
 
 
@@ -2073,6 +2160,14 @@ def _lead_backfill_from_history(cursor):
                        item.get('summary') or '', int(item.get('message_count') or 0), now, now, now))
 
 
+
+def _lead_sort_value(item):
+    return max(
+        str(item.get(key) or '')
+        for key in ('last_activity', 'last_active_order_at', 'last_completed_order_at', 'updated_at', 'created_at')
+    )
+
+
 def _lead_table_items(cursor):
     rows = cursor.execute('SELECT * FROM leads ORDER BY COALESCE(NULLIF(last_activity, ""), updated_at, created_at) DESC').fetchall()
     items = []
@@ -2082,6 +2177,7 @@ def _lead_table_items(cursor):
         item['priority'] = item.get('priority') or _lead_infer_priority(item['status'], '')
         item['last_activity'] = item.get('last_activity') or item.get('updated_at') or item.get('created_at') or ''
         item['message_count'] = int(item.get('message_count') or 0)
+        item['sort_at'] = _lead_sort_value(item)
         items.append(item)
     return items
 
@@ -2134,13 +2230,14 @@ def _lead_build_items(cursor):
                                   WHERE COALESCE(status, '') != 'cancelled' ''').fetchall()
     for row in order_rows:
         is_completed = row['status'] == 'done' or row['fulfillment_status'] in {'delivered'} or row['payment_status'] == 'paid'
+        is_active = row['status'] == 'process'
         for key in ('user_number', 'phone'):
             number = _lead_number(row[key])
             if not number:
                 continue
             if is_completed:
                 completed_order_numbers.add(number)
-            else:
+            if is_active:
                 active_order_numbers.add(number)
 
     manual_rows = cursor.execute('SELECT * FROM leads').fetchall()
@@ -2150,7 +2247,7 @@ def _lead_build_items(cursor):
 
     def ensure(number):
         number = _lead_number(number)
-        if not number or number in active_order_numbers:
+        if not number:
             return None
         if number not in items:
             row = manual.get(number, {})
@@ -2170,7 +2267,7 @@ def _lead_build_items(cursor):
             }
         return items[number]
 
-    for number in completed_order_numbers:
+    for number in completed_order_numbers | active_order_numbers:
         ensure(number)
 
     profile_rows = cursor.execute('''SELECT user_number, profile_json, summary, updated_at FROM customer_profiles
@@ -2218,7 +2315,9 @@ def _lead_build_items(cursor):
         if not item['summary']:
             item['summary'] = item['last_user_message'] or ('Pernah order sebelumnya.' if item.get('has_completed_order') else 'Belum ada ringkasan konteks.')
 
-    return sorted(items.values(), key=lambda item: item.get('last_activity') or '', reverse=True)
+    for item in items.values():
+        item['sort_at'] = _lead_sort_value(item)
+    return sorted(items.values(), key=lambda item: item.get('sort_at') or '', reverse=True)
 
 
 @operations_bp.route('/api/leads', methods=['GET'])
@@ -2249,6 +2348,7 @@ def get_leads():
         _lead_backfill_from_history(c)
         items = _lead_table_items(c)
         _lead_attach_customer_metrics(c, items)
+        active_order_total = _lead_active_order_total(c)
 
     filtered = []
     for item in items:
@@ -2262,7 +2362,7 @@ def get_leads():
             continue
         if activity_status and item.get('activity_status') != activity_status:
             continue
-        if not _lead_date_in_range(item.get('last_activity'), start_date, end_date):
+        if not _lead_date_in_range(item.get('sort_at') or item.get('last_activity'), start_date, end_date):
             continue
         haystack = ' '.join(str(item.get(key) or '') for key in ('user_number', 'summary', 'last_user_message', 'last_ai_response', 'cs_note')).lower()
         if q and q not in haystack:
@@ -2278,11 +2378,22 @@ def get_leads():
         'warm': 0,
         'loss': 0,
     }
+    order_summary = {
+        'active_orders': active_order_total,
+        'active_order_customers': 0,
+    }
     for item in filtered:
         summary[item['status']] = summary.get(item['status'], 0) + 1
         priority_summary[item['priority']] = priority_summary.get(item['priority'], 0) + 1
         customer_summary[item['customer_type']] = customer_summary.get(item['customer_type'], 0) + 1
         customer_summary[item['activity_status']] = customer_summary.get(item['activity_status'], 0) + 1
+        active_order_count = int(item.get('active_order_count') or 0)
+        if active_order_count:
+            order_summary['active_order_customers'] += 1
+    if not status and not customer_type and not activity_status and not q:
+        summary['Closing'] = order_summary['active_orders']
+
+    filtered.sort(key=lambda item: item.get('sort_at') or _lead_sort_value(item), reverse=True)
 
     total = len(filtered)
     total_pages = max((total + limit - 1) // limit, 1)
@@ -2295,6 +2406,7 @@ def get_leads():
         'summary': summary,
         'priority_summary': priority_summary,
         'customer_summary': customer_summary,
+        'order_summary': order_summary,
         'total': total,
         'page': page,
         'limit': limit,
@@ -2377,8 +2489,9 @@ def _developer_ticket_type_from_category(category):
     return 'feature_request' if category == 'Feature Request' else 'developer_report'
 
 
-def _developer_ticket_type_expression():
-    return "COALESCE(NULLIF(ticket_type, ''), CASE WHEN category = 'Feature Request' THEN 'feature_request' ELSE 'developer_report' END)"
+def _developer_ticket_type_expression(alias=''):
+    prefix = f'{alias}.' if alias else ''
+    return f"COALESCE(NULLIF({prefix}ticket_type, ''), CASE WHEN {prefix}category = 'Feature Request' THEN 'feature_request' ELSE 'developer_report' END)"
 
 
 def _clean_ticket_attachment_url(value):
@@ -2448,39 +2561,47 @@ def get_developer_tickets():
     if status:
         if status not in DEVELOPER_TICKET_STATUSES:
             return jsonify({'success': False, 'error': 'Status laporan tidak valid'}), 400
-        clauses.append('status=?')
+        clauses.append('dt.status=?')
         params.append(status)
     if ticket_type:
         if ticket_type not in DEVELOPER_TICKET_TYPES:
             return jsonify({'success': False, 'error': 'Tipe ticket tidak valid'}), 400
-        clauses.append(_developer_ticket_type_expression() + '=?')
+        clauses.append(_developer_ticket_type_expression('dt') + '=?')
         params.append(ticket_type)
     if category:
         if category not in DEVELOPER_TICKET_CATEGORIES:
             return jsonify({'success': False, 'error': 'Kategori laporan tidak valid'}), 400
-        clauses.append('category=?')
+        clauses.append('dt.category=?')
         params.append(category)
     if exclude_category:
         if exclude_category not in DEVELOPER_TICKET_CATEGORIES:
             return jsonify({'success': False, 'error': 'Kategori exclude tidak valid'}), 400
-        clauses.append('category!=?')
+        clauses.append('dt.category!=?')
         params.append(exclude_category)
     if priority:
         if priority not in DEVELOPER_TICKET_PRIORITIES:
             return jsonify({'success': False, 'error': 'Prioritas laporan tidak valid'}), 400
-        clauses.append('priority=?')
+        clauses.append('dt.priority=?')
         params.append(priority)
     if q:
         like = f'%{q}%'
-        clauses.append('(title LIKE ? OR description LIKE ? OR reporter LIKE ? OR page_context LIKE ?)')
+        clauses.append('(dt.title LIKE ? OR dt.description LIKE ? OR dt.reporter LIKE ? OR dt.page_context LIKE ?)')
         params.extend([like, like, like, like])
 
     where = (' WHERE ' + ' AND '.join(clauses)) if clauses else ''
     with get_db() as conn:
         c = conn.cursor()
-        rows = c.execute(f'SELECT * FROM developer_tickets{where} ORDER BY id DESC LIMIT 100', params).fetchall()
+        rows = c.execute(f'''
+            SELECT dt.*, (
+                SELECT COUNT(*) FROM developer_ticket_threads dtt WHERE dtt.ticket_id = dt.id
+            ) AS thread_count
+            FROM developer_tickets dt
+            {where}
+            ORDER BY dt.id DESC
+            LIMIT 100
+        ''', params).fetchall()
         summary_rows = c.execute(
-            f'SELECT status, COUNT(*) AS total FROM developer_tickets{where} GROUP BY status',
+            f'SELECT dt.status, COUNT(*) AS total FROM developer_tickets dt{where} GROUP BY dt.status',
             params,
         ).fetchall()
     return jsonify({
@@ -2709,13 +2830,19 @@ def post_developer_ticket_thread(ticket_id):
     if not message:
         return jsonify({'success': False, 'error': 'Pesan kosong'}), 400
         
-    sender = str(data.get('sender', 'admin')).strip()
-    sender_name = str(data.get('sender_name', 'Admin')).strip()
+    sender = str(data.get('sender', 'admin')).strip().lower()
+    sender = 'developer' if sender == 'developer' else 'admin'
+    sender_name = _clean_ticket_text(data.get('sender_name'), 80) or ('Developer' if sender == 'developer' else 'CS / Admin')
+    now = _developer_ticket_now()
     
     with get_db() as conn:
         c = conn.cursor()
+        ticket = c.execute('SELECT id FROM developer_tickets WHERE id=?', (ticket_id,)).fetchone()
+        if not ticket:
+            return jsonify({'success': False, 'error': 'Tiket tidak ditemukan'}), 404
         c.execute('INSERT INTO developer_ticket_threads (ticket_id, sender, sender_name, message) VALUES (?, ?, ?, ?)',
                   (ticket_id, sender, sender_name, message))
+        c.execute('UPDATE developer_tickets SET updated_at=? WHERE id=?', (now, ticket_id))
         
         dev_links = _get_developer_community_links(c)
         dev_wa_number = dev_links.get('developer', '')

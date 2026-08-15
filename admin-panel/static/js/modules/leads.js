@@ -50,7 +50,7 @@ function changeLeadPeriod() {
 function resetLeadFilters() {
   var defaults = {
     "lead-filter-q": "",
-    "lead-filter-customer": "",
+    "lead-filter-category": "",
     "lead-filter-period": "month",
     "lead-filter-start": "",
     "lead-filter-end": "",
@@ -68,11 +68,24 @@ function resetLeadFilters() {
   loadLeads();
 }
 
-function setLeadCustomerFilter(type) {
-  var customerInput = document.getElementById("lead-filter-customer");
-  if (customerInput) customerInput.value = type || "";
+function setLeadCategoryFilter(category) {
+  var input = document.getElementById("lead-filter-category");
+  if (input) input.value = category || "";
   setLeadPage(1);
   loadLeads();
+}
+
+function setLeadCustomerFilter(type) {
+  setLeadCategoryFilter(type === "ordered" ? "repeat_order" : type);
+}
+
+function applyLeadCategoryParams(params, category) {
+  if (category === "new") params.set("customer_type", "new");
+  else if (category === "repeat_order") params.set("customer_type", "ordered");
+  else if (category === "active") params.set("activity_status", "active");
+  else if (category === "loss") params.set("status", "Loss");
+  else if (category === "closing") params.set("status", "Closing");
+  else if (category === "not_closing") params.set("status", "Tidak Closing");
 }
 
 function leadWaLink(number) {
@@ -119,13 +132,13 @@ async function loadLeads(options) {
 
   var params = new URLSearchParams();
   var q = leadValue('lead-filter-q');
-  var customerType = leadValue('lead-filter-customer');
+  var category = leadValue('lead-filter-category');
   var period = leadValue('lead-filter-period') || 'month';
   var startDate = leadValue('lead-filter-start');
   var endDate = leadValue('lead-filter-end');
   var limit = parseInt(leadValue('lead-filter-limit') || '10', 10);
   if (q) params.set('q', q);
-  if (customerType) params.set('customer_type', customerType);
+  applyLeadCategoryParams(params, category);
   params.set('period', period);
   if (period === 'custom') {
     if (startDate) params.set('start_date', startDate);
@@ -176,12 +189,12 @@ function renderLeadActiveFilters() {
   if (!host) return;
   var chips = [];
   var q = leadValue("lead-filter-q");
-  var customer = leadSelectedText("lead-filter-customer");
+  var category = leadSelectedText("lead-filter-category");
   var period = leadSelectedText("lead-filter-period");
   var startDate = leadValue("lead-filter-start");
   var endDate = leadValue("lead-filter-end");
   if (q) chips.push("Cari: " + q);
-  if (leadValue("lead-filter-customer")) chips.push(customer);
+  if (leadValue("lead-filter-category")) chips.push(category);
   if (leadValue("lead-filter-period") !== "month") chips.push(period || "Periode");
   if (leadValue("lead-filter-period") === "custom" && (startDate || endDate)) chips.push((startDate || "...") + " sampai " + (endDate || "..."));
   host.innerHTML = chips.length ? chips.map(function (label) {
@@ -220,25 +233,25 @@ function renderLeadPagination(data) {
 }
 
 function leadSlug(value) {
-  return String(value || '').toLowerCase().replace(/\s+/g, '-');
+  return String(value || '').toLowerCase().replace(/[\s_]+/g, '-');
 }
 
 function renderLeadSummary(host, data) {
   var s = data.summary || {};
   var c = data.customer_summary || {};
+  var o = data.order_summary || {};
   var activeDays = data.active_days || 30;
-  var lossDays = data.loss_days || 60;
   var customerCards = [
     ["Customer Baru", c.new || 0, "Belum pernah order", "new"],
-    ["Sudah Order", c.ordered || 0, "Pernah order selesai", "ordered"],
+    ["Repeat Order", c.ordered || 0, "Pernah order selesai", "repeat_order"],
     ["Active", c.active || 0, "Aktif <= " + activeDays + " hari", "active"],
-    ["Warm", c.warm || 0, "Aktif 31-" + lossDays + " hari", "warm"],
-    ["Loss", c.loss || 0, "Tidak aktif > " + lossDays + " hari", "loss"]
+    ["Loss", s.Loss || 0, "Tidak repeat order > 3 bulan", "loss"],
+    ["Closing", o.active_orders || s.Closing || 0, "Pesanan aktif", "closing"],
+    ["Tidak Closing", s["Tidak Closing"] || 0, "Belum lanjut order", "not_closing"]
   ];
   var customerHtml = customerCards.map(function (item) {
-    var click = item[3] === "new" || item[3] === "ordered" ? "setLeadCustomerFilter(&quot;" + item[3] + "&quot;)" : "";
-    var cursorClass = click ? "" : " style=\"cursor:default;\"";
-    return "<button type=\"button\" class=\"lead-summary-card lead-summary-" + leadSafe(leadSlug(item[3])) + "\"" + cursorClass + (click ? " onclick=\"" + click + "\"" : "") + ">"
+    var click = "setLeadCategoryFilter(&quot;" + item[3] + "&quot;)";
+    return "<button type=\"button\" class=\"lead-summary-card lead-summary-" + leadSafe(leadSlug(item[3])) + "\" onclick=\"" + click + "\">"
       + "<span>" + leadSafe(item[0]) + "</span>"
       + "<strong>" + leadSafe(item[1]) + "</strong>"
       + "<small>" + leadSafe(item[2]) + "</small>"
@@ -281,7 +294,7 @@ function renderLeadCard(item) {
   var number = item.user_number || '';
   return '<article class="lead-card lead-card-history">'
     + '<div class="lead-card-head">'
-    + '<div class="lead-identity"><strong>' + leadSafe(number) + '</strong><span>' + leadSafe(formatLeadDateTime(item.last_activity)) + ' - ' + leadSafe(item.message_count || 0) + ' chat</span></div>'
+    + '<div class="lead-identity"><strong>' + leadSafe(number) + '</strong><span>' + leadSafe(formatLeadDateTime(item.sort_at || item.last_activity)) + ' - ' + leadSafe(item.message_count || 0) + ' chat</span></div>'
     + '<div class="lead-badges"><a class="btn btn-ghost btn-sm lead-wa-btn" href="' + leadSafe(leadWaLink(number)) + '" target="_blank" rel="noopener" style="margin:0;padding:2px 8px;font-size:12px;">Hubungi</a></div>'
     + '</div>'
     + '<div class="lead-context"><span>Ringkasan</span><p>' + leadSafe(item.summary || '-') + '</p></div>'

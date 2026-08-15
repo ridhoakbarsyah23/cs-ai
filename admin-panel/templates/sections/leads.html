@@ -8,10 +8,14 @@
                 <input class="input" id="lead-filter-q" placeholder="Cari nomor, konteks, atau catatan" oninput="debounceLeadsSearch()">
               </div>
 
-              <select class="input" id="lead-filter-customer" onchange="setLeadPage(1); loadLeads();">
-                <option value="">Jenis Customer</option>
+              <select class="input" id="lead-filter-category" onchange="setLeadPage(1); loadLeads();">
+                <option value="">Semua Kategori</option>
                 <option value="new">Customer Baru</option>
-                <option value="ordered">Sudah Order</option>
+                <option value="repeat_order">Repeat Order</option>
+                <option value="active">Active</option>
+                <option value="loss">Loss</option>
+                <option value="closing">Closing</option>
+                <option value="not_closing">Tidak Closing</option>
               </select>
 
               <select class="input" id="lead-filter-period" onchange="changeLeadPeriod()">
