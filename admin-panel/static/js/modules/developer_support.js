@@ -3,9 +3,10 @@
 // ================================================================
 
 var developerTicketSearchTimer = null;
-var developerSupportActiveTab = 'feature';
+var developerSupportActiveTab = 'report';
 var DEVELOPER_COMMUNITY_STORAGE_KEY = 'closingin-community-links';
 var currentDeveloperTickets = [];
+var developerReportType = 'issue';
 
 var DEVELOPER_REPORT_STATUSES = ['Open', 'In Progress', 'Need Info', 'Resolved', 'Closed'];
 var DEVELOPER_FEATURE_STATUSES = ['Submitted', 'Under Review', 'Roadmap', 'Planned', 'Building', 'Need Info', 'Resolved', 'Rejected'];
@@ -25,16 +26,45 @@ var DEVELOPER_SUPPORT_TABS = {
     submitText: 'Kirim Request'
   },
   report: {
-    title: 'Lapor Pengembang',
-    sub: 'Kirim kendala, bug, tampilan rusak, atau perilaku sistem yang perlu dicek pengembang.',
-    titleLabel: 'Judul Laporan',
-    titlePlaceholder: 'Contoh: Total order di dashboard tidak sesuai',
-    descriptionLabel: 'Deskripsi Laporan',
-    descriptionPlaceholder: 'Ceritakan kendalanya. Kalau bisa, tulis langkah yang dilakukan, hasil yang muncul, dan hasil yang diharapkan.',
-    contextLabel: 'Info Terkait',
-    contextPlaceholder: 'Contoh: Order ID, nomor WhatsApp customer, atau nama halaman',
+    title: 'Laporkan Kendala',
+    sub: 'Gunakan ini jika ada error, data tidak sesuai, fitur tidak berjalan, atau proses kerja CS terganggu.',
+    titleLabel: 'Judul Kendala',
+    titlePlaceholder: 'Contoh: CS tidak bisa update status pesanan',
+    descriptionLabel: 'Detail Kendala',
+    descriptionPlaceholder: 'Ceritakan kendalanya: apa yang dilakukan, hasil yang muncul, dan bantuan yang dibutuhkan.',
+    contextLabel: 'Menu / Data Terkait',
+    contextPlaceholder: 'Contoh: menu Pesanan, Order ID, nomor WhatsApp customer, atau nama CS',
     category: 'Bug',
-    submitText: 'Kirim Laporan'
+    submitText: 'Kirim Kendala'
+  }
+};
+
+var DEVELOPER_REPORT_TYPE_CONFIG = {
+  issue: {
+    shortcut: 'issue',
+    title: 'Laporkan Kendala',
+    sub: 'Gunakan ini jika ada error, data tidak sesuai, fitur tidak berjalan, atau proses kerja CS terganggu.',
+    titleLabel: 'Judul Kendala',
+    titlePlaceholder: 'Contoh: CS tidak bisa update status pesanan',
+    descriptionLabel: 'Detail Kendala',
+    descriptionPlaceholder: 'Ceritakan kendalanya: apa yang dilakukan, hasil yang muncul, dan bantuan yang dibutuhkan.',
+    contextLabel: 'Menu / Data Terkait',
+    contextPlaceholder: 'Contoh: menu Pesanan, Order ID, nomor WhatsApp customer, atau nama CS',
+    category: 'Bug',
+    submitText: 'Kirim Kendala'
+  },
+  feedback: {
+    shortcut: 'feedback',
+    title: 'Kirim Feedback',
+    sub: 'Gunakan ini untuk masukan alur kerja, tampilan, bahasa sistem, atau hal yang membuat pekerjaan CS kurang nyaman.',
+    titleLabel: 'Judul Feedback',
+    titlePlaceholder: 'Contoh: Tampilan filter Leads kurang mudah dipahami',
+    descriptionLabel: 'Detail Feedback',
+    descriptionPlaceholder: 'Ceritakan bagian yang kurang nyaman dan saran perbaikannya agar Developer mudah memahami kebutuhan CS.',
+    contextLabel: 'Menu / Bagian Terkait',
+    contextPlaceholder: 'Contoh: menu Leads, tombol filter, tampilan mobile, atau alur follow up',
+    category: 'Other',
+    submitText: 'Kirim Feedback'
   }
 };
 
@@ -70,6 +100,47 @@ function developerSupportVisibleStatuses(){
   return developerSupportListMode() === 'feature' ? DEVELOPER_FEATURE_STATUSES : DEVELOPER_REPORT_STATUSES;
 }
 
+function updateDeveloperShortcutState(active) {
+  document.querySelectorAll('[data-support-shortcut]').forEach(function(button){
+    button.classList.toggle('active', button.getAttribute('data-support-shortcut') === active);
+  });
+}
+
+function applyDeveloperReportTypeUi() {
+  var config = DEVELOPER_REPORT_TYPE_CONFIG[developerReportType] || DEVELOPER_REPORT_TYPE_CONFIG.issue;
+  setText('dev-ticket-form-title', config.title);
+  setText('dev-ticket-form-sub', config.sub);
+  setText('dev-ticket-title-label', config.titleLabel);
+  setText('dev-ticket-description-label', config.descriptionLabel);
+  setText('dev-ticket-context-label', config.contextLabel);
+  setPlaceholder('dev-ticket-title', config.titlePlaceholder);
+  setPlaceholder('dev-ticket-description', config.descriptionPlaceholder);
+  setPlaceholder('dev-ticket-context', config.contextPlaceholder);
+  setText('dev-ticket-submit', config.submitText);
+  document.querySelectorAll('[data-report-type]').forEach(function(button){
+    button.classList.toggle('active', button.getAttribute('data-report-type') === developerReportType);
+  });
+  var category = document.getElementById('dev-ticket-category');
+  if (category) category.value = config.category;
+  updateDeveloperShortcutState(config.shortcut);
+}
+
+function setDeveloperReportType(type) {
+  developerReportType = type === 'feedback' ? 'feedback' : 'issue';
+  if (developerSupportActiveTab !== 'report') return;
+  applyDeveloperReportTypeUi();
+}
+
+function openDeveloperSupportIssue() {
+  developerReportType = 'issue';
+  setDeveloperSupportTab('report');
+}
+
+function openDeveloperSupportFeedback() {
+  developerReportType = 'feedback';
+  setDeveloperSupportTab('report');
+}
+
 function renderDeveloperStatusFilterOptions(){
   var statusFilter = document.getElementById('dev-filter-status');
   if (!statusFilter) return;
@@ -85,9 +156,9 @@ function renderDeveloperStatusFilterOptions(){
 
 function updateDeveloperTicketPanelUi(){
   var isFeature = developerSupportListMode() === 'feature';
-  setText('developer-ticket-panel-title', isFeature ? 'Request Fitur Masuk' : 'Laporan Pengembang Masuk');
+  setText('developer-ticket-panel-title', isFeature ? 'Riwayat Request Fitur' : 'Riwayat Bantuan');
   var count = document.getElementById('developer-ticket-count');
-  if (count) count.textContent = isFeature ? 'Memuat request fitur...' : 'Memuat laporan...';
+  if (count) count.textContent = isFeature ? 'Memuat request fitur...' : 'Memuat tiket bantuan...';
 
   var categoryFilter = document.getElementById('dev-filter-category');
   if (categoryFilter) {
@@ -101,6 +172,9 @@ function updateDeveloperTicketPanelUi(){
     if (categoryRow.parentElement) categoryRow.parentElement.classList.toggle('is-feature-mode', isFeature);
   }
 
+  var reportChoice = document.getElementById('dev-report-type-choice');
+  if (reportChoice) reportChoice.hidden = isFeature;
+
   var featureFields = document.getElementById('dev-feature-fields');
   if (featureFields) featureFields.hidden = !isFeature;
   var reportFields = document.getElementById('dev-report-fields');
@@ -110,7 +184,7 @@ function updateDeveloperTicketPanelUi(){
 }
 
 function setDeveloperSupportTab(tab){
-  developerSupportActiveTab = tab === 'community' ? 'community' : (tab === 'report' ? 'report' : 'feature');
+  developerSupportActiveTab = tab === 'community' ? 'community' : (tab === 'feature' ? 'feature' : 'report');
   document.querySelectorAll('[data-support-tab]').forEach(function(button){
     var active = button.getAttribute('data-support-tab') === developerSupportActiveTab;
     button.classList.toggle('active', active);
@@ -131,24 +205,30 @@ function setDeveloperSupportTab(tab){
   }
 
   if (developerSupportActiveTab === 'community') {
+    updateDeveloperShortcutState('community');
     loadDeveloperCommunityLinks();
     return;
   }
   updateDeveloperTicketPanelUi();
   var config = DEVELOPER_SUPPORT_TABS[developerSupportActiveTab] || DEVELOPER_SUPPORT_TABS.feature;
-  setText('dev-ticket-form-title', config.title);
-  setText('dev-ticket-form-sub', config.sub);
-  setText('dev-ticket-title-label', config.titleLabel);
-  setText('dev-ticket-description-label', config.descriptionLabel);
-  setText('dev-ticket-context-label', config.contextLabel);
-  setPlaceholder('dev-ticket-title', config.titlePlaceholder);
-  setPlaceholder('dev-ticket-description', config.descriptionPlaceholder);
-  setPlaceholder('dev-ticket-context', config.contextPlaceholder);
-  setText('dev-ticket-submit', config.submitText);
+  if (developerSupportActiveTab === 'report') {
+    applyDeveloperReportTypeUi();
+  } else {
+    setText('dev-ticket-form-title', config.title);
+    setText('dev-ticket-form-sub', config.sub);
+    setText('dev-ticket-title-label', config.titleLabel);
+    setText('dev-ticket-description-label', config.descriptionLabel);
+    setText('dev-ticket-context-label', config.contextLabel);
+    setPlaceholder('dev-ticket-title', config.titlePlaceholder);
+    setPlaceholder('dev-ticket-description', config.descriptionPlaceholder);
+    setPlaceholder('dev-ticket-context', config.contextPlaceholder);
+    setText('dev-ticket-submit', config.submitText);
+    updateDeveloperShortcutState('feature');
+  }
 
   var category = document.getElementById('dev-ticket-category');
   if (category) {
-    category.value = config.category;
+    if (developerSupportActiveTab === 'feature') category.value = config.category;
     category.disabled = developerSupportActiveTab === 'feature';
   }
   loadDeveloperTickets();
@@ -192,7 +272,7 @@ async function loadDeveloperCommunityLinks(){
   try {
     var res = await fetch('/api/developer-community-links', {cache: 'no-store'});
     var data = await res.json().catch(function(){ return {}; });
-    if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal memuat link komunitas');
+    if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal memuat link bantuan');
     var links = data.links || {};
     try { localStorage.setItem(DEVELOPER_COMMUNITY_STORAGE_KEY, JSON.stringify(links)); } catch (error) {}
     renderDeveloperCommunityLinks(links);
@@ -222,18 +302,18 @@ async function saveDeveloperCommunityLinks(event){
       body: JSON.stringify(links)
     });
     var data = await res.json().catch(function(){ return {}; });
-    if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal menyimpan link komunitas');
+    if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal menyimpan link bantuan');
     links = data.links || links;
     localStorage.setItem(DEVELOPER_COMMUNITY_STORAGE_KEY, JSON.stringify(links));
     renderDeveloperCommunityLinks(links);
-    toast('Link komunitas tersimpan');
+    toast('Link bantuan tersimpan');
   } catch (error) {
     try {
       localStorage.setItem(DEVELOPER_COMMUNITY_STORAGE_KEY, JSON.stringify(links));
       renderDeveloperCommunityLinks(links);
       toast('Link tersimpan di browser. Server belum bisa menyimpan.', 'var(--amber)');
     } catch (storageError) {
-      toast(error.message || 'Gagal menyimpan link komunitas', 'var(--red)');
+      toast(error.message || 'Gagal menyimpan link bantuan', 'var(--red)');
     }
   }
 }
@@ -247,11 +327,11 @@ async function resetDeveloperCommunityLinks(){
       body: JSON.stringify(links)
     });
     var data = await res.json().catch(function(){ return {}; });
-    if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal reset link komunitas');
+    if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal reset link bantuan');
   } catch (error) {}
   try { localStorage.removeItem(DEVELOPER_COMMUNITY_STORAGE_KEY); } catch (error) {}
   renderDeveloperCommunityLinks(links);
-  toast('Link komunitas direset');
+  toast('Link bantuan direset');
 }
 
 async function openDeveloperCommunityLink(type){
@@ -261,7 +341,7 @@ async function openDeveloperCommunityLink(type){
     window.open(url, '_blank', 'noopener');
     return;
   }
-  toast('Link komunitas belum dikonfigurasi', 'var(--amber)');
+  toast('Link bantuan belum dikonfigurasi', 'var(--amber)');
 }
 
 function developerTicketDisplay(value, type){
@@ -269,7 +349,7 @@ function developerTicketDisplay(value, type){
     status: {'Open':'Belum Dicek', 'In Progress':'Sedang Dicek', 'Need Info':'Butuh Info Tambahan', 'Resolved':'Selesai', 'Closed':'Ditutup', 'Submitted':'Diajukan', 'Under Review':'Dipertimbangkan', 'Roadmap':'Roadmap', 'Planned':'Direncanakan', 'Building':'Dikerjakan', 'Rejected':'Ditolak'},
     priority: {'Urgent':'Mendesak', 'High':'Penting', 'Normal':'Normal', 'Low':'Rendah'},
     severity: {'Critical':'Kritis', 'High':'Tinggi', 'Medium':'Sedang', 'Low':'Rendah'},
-    category: {'Bug':'Kendala sistem', 'AI Response':'Jawaban AI', 'Order':'Pesanan', 'Payment':'Pembayaran', 'Shipping':'Ongkir/Pengiriman', 'UI':'Tampilan aplikasi', 'Feature Request':'Request Fitur', 'Other':'Lainnya'}
+    category: {'Bug':'Kendala sistem', 'AI Response':'Jawaban AI', 'Order':'Pesanan', 'Payment':'Pembayaran', 'Shipping':'Ongkir/Pengiriman', 'UI':'Tampilan aplikasi', 'Feature Request':'Request Fitur', 'Other':'Feedback lainnya'}
   };
   return (labels[type] && labels[type][value]) || value || '-';
 }
@@ -332,7 +412,7 @@ async function loadDeveloperTickets(){
     if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal memuat ticket');
     var items = Array.isArray(data.items) ? data.items : [];
     currentDeveloperTickets = items;
-    if (count) count.textContent = items.length + (developerSupportListMode() === 'feature' ? ' request fitur' : ' laporan');
+    if (count) count.textContent = items.length + (developerSupportListMode() === 'feature' ? ' request fitur' : ' feedback/kendala');
     if (summary) {
       var s = data.summary || {};
       summary.innerHTML = developerSupportVisibleStatuses().map(function(key){
@@ -340,7 +420,7 @@ async function loadDeveloperTickets(){
       }).join('');
     }
     if (!items.length) {
-      list.innerHTML = '<div class="cs-template-state">' + (developerSupportListMode() === 'feature' ? 'Belum ada request fitur.' : 'Belum ada laporan pengembang.') + '</div>';
+      list.innerHTML = '<div class="cs-template-state">' + (developerSupportListMode() === 'feature' ? 'Belum ada request fitur.' : 'Belum ada tiket bantuan.') + '</div>';
       return;
     }
     list.innerHTML = renderDeveloperKanbanBoard(items);
@@ -349,6 +429,11 @@ async function loadDeveloperTickets(){
     if (count) count.textContent = 'Gagal';
     list.innerHTML = '<div class="cs-template-state cs-template-state-error">' + escHtml(err.message || 'Gagal memuat ticket') + '</div>';
   }
+}
+
+function developerTicketThreadCount(item){
+  var total = Number(item && (item.thread_count || item.messages_count || item.reply_count) || 0);
+  return Number.isFinite(total) && total > 0 ? total : 0;
 }
 
 function developerTicketKind(item){
@@ -397,6 +482,44 @@ function renderDeveloperTicketCard(item){
     + '</article>';
 }
 
+function renderDeveloperModalDetails(ticket) {
+  if (!ticket) return '<div class="dev-modal-detail-empty">Detail tiket tidak ditemukan.</div>';
+  var isFeature = developerTicketKind(ticket) === 'feature_request';
+  var quickRows = [
+    ['Status', developerTicketDisplay(ticket.status, 'status')],
+    ['Prioritas', developerTicketDisplay(ticket.priority, 'priority')],
+    ['Kategori', developerTicketDisplay(ticket.category, 'category')],
+    ['Update', ticket.updated_at || '-']
+  ];
+  var detailRows = [['Dibuat', ticket.created_at || '-']];
+  if (ticket.page_context) detailRows.push(['Info Terkait', ticket.page_context]);
+  if (isFeature) {
+    if (ticket.impact) detailRows.push(['Dampak', ticket.impact]);
+    if (ticket.expected_flow) detailRows.push(['Alur Harapan', ticket.expected_flow]);
+  } else {
+    if (ticket.severity) detailRows.push(['Severity', developerTicketDisplay(ticket.severity, 'severity')]);
+    if (ticket.steps_to_reproduce) detailRows.push(['Langkah', ticket.steps_to_reproduce]);
+    if (ticket.actual_result) detailRows.push(['Hasil Muncul', ticket.actual_result]);
+    if (ticket.expected_result) detailRows.push(['Hasil Seharusnya', ticket.expected_result]);
+  }
+  var quickHtml = quickRows.map(function(row) {
+    return '<div><span>' + escHtml(row[0]) + '</span><strong>' + escHtml(row[1]) + '</strong></div>';
+  }).join('');
+  var detailHtml = detailRows.map(function(row) {
+    return '<div><span>' + escHtml(row[0]) + '</span><strong>' + escHtml(row[1]) + '</strong></div>';
+  }).join('');
+  var attachment = ticket.attachment_url
+    ? '<a class="dev-modal-attachment" href="' + escHtml(ticket.attachment_url) + '" target="_blank" rel="noopener">Buka lampiran</a>'
+    : '';
+  var note = ticket.developer_note
+    ? '<div class="dev-modal-note"><span>Catatan Developer</span><p>' + escHtml(ticket.developer_note) + '</p></div>'
+    : '';
+  return '<div class="dev-modal-quick-grid">' + quickHtml + '</div>'
+    + '<div class="dev-modal-ticket-copy"><div><span>Ringkasan Tiket</span><p>' + escHtml(ticket.description || 'Belum ada detail tiket.') + '</p></div>' + attachment + '</div>'
+    + '<details class="dev-modal-more"><summary>Detail teknis</summary><div class="dev-modal-detail-grid">' + detailHtml + '</div></details>'
+    + note;
+}
+
 function renderDeveloperKanbanBoard(items) {
   var cols = [
     { id: 'todo', title: 'Menunggu Review', statuses: ['Open', 'Submitted', 'Under Review'] },
@@ -416,15 +539,17 @@ function renderDeveloperKanbanBoard(items) {
     } else {
       colItems.forEach(function(item) {
         var priorityClass = item.priority === 'Urgent' ? 'priority-urgent' : (item.priority === 'High' ? 'priority-high' : '');
+        var threadCount = developerTicketThreadCount(item);
         html += '<div class="dev-ticket-card ' + priorityClass + '" onclick="openDeveloperTicketModal(' + escHtml(item.id) + ')">';
         html += '<div class="dev-ticket-title">#' + escHtml(item.id) + ' ' + escHtml(item.title || '-') + '</div>';
+        html += '<div class="dev-ticket-preview">' + escHtml(item.description || 'Belum ada detail.') + '</div>';
         html += '<div class="dev-ticket-meta">';
-        html += '<span>' + escHtml(item.reporter || 'Tanpa pelapor') + '</span>';
-        if (developerTicketKind(item) === 'feature_request') {
-           html += '<div class="dev-upvote">👍 ' + (item.id % 5 + 1) + '</div>'; // Dummy upvote count
-        } else {
-           html += '<span style="color:var(--primary)">' + escHtml(developerTicketDisplay(item.status, 'status')) + '</span>';
-        }
+        html += '<span>' + escHtml(item.reporter || 'CS / Admin') + '</span>';
+        html += '<span class="dev-ticket-chat-pill">' + escHtml(threadCount) + ' pesan</span>';
+        html += '</div>';
+        html += '<div class="dev-ticket-footer">';
+        html += '<span>' + escHtml(developerTicketDisplay(item.status, 'status')) + '</span>';
+        html += '<button class="btn btn-ghost btn-sm" type="button" onclick="event.stopPropagation(); openDeveloperTicketModal(' + escHtml(item.id) + ')">Buka Chat</button>';
         html += '</div></div>';
       });
     }
@@ -441,8 +566,18 @@ async function openDeveloperTicketModal(id) {
     document.getElementById('dev-thread-ticket-id').value = id;
     
     var ticket = currentDeveloperTickets.find(function(t) { return t.id == id; });
+    var detail = document.getElementById('dev-modal-detail');
+    if (detail) detail.innerHTML = renderDeveloperModalDetails(ticket);
+    var messageInput = document.getElementById('dev-thread-input-msg');
+    if (messageInput) messageInput.value = '';
+    var senderSelect = document.getElementById('dev-thread-sender');
+    if (senderSelect) senderSelect.value = 'admin';
     if (ticket) {
       var isFeature = developerTicketKind(ticket) === 'feature_request';
+      var subtitle = document.getElementById('dev-modal-subtitle');
+      if (subtitle) subtitle.textContent = (ticket.reporter || 'CS / Admin') + ' - ' + developerTicketDisplay(ticket.priority, 'priority') + ' - ' + developerTicketDisplay(ticket.category, 'category');
+      var senderName = document.getElementById('dev-thread-sender-name');
+      if (senderName && (!senderName.value || senderName.value === 'CS / Admin')) senderName.value = ticket.reporter || 'CS / Admin';
       var select = document.getElementById('dev-modal-status');
       if (select) {
         var options = [
@@ -478,15 +613,13 @@ async function openDeveloperTicketModal(id) {
       
       container.innerHTML = threads.map(function(t) {
         if (t.type === 'log') {
-          return '<div class="dev-chat-log" style="text-align:center; margin:10px 0; font-size:0.85em; color:var(--text-muted);">'
-               + '<span style="background:var(--bg-card); padding:4px 10px; border-radius:12px; border:1px solid var(--border);">'
-               + '📝 ' + escHtml(t.details) + ' <small style="opacity:0.6; margin-left:4px;">' + escHtml(t.created_at || '') + '</small>'
-               + '</span></div>';
+          return '<div class="dev-chat-log">'
+               + '<span>' + escHtml(t.details) + ' <small>' + escHtml(t.created_at || '') + '</small></span></div>';
         } else {
           var isDev = t.sender === 'developer';
           return '<div class="dev-chat-bubble ' + (isDev ? 'dev' : 'admin') + '">'
-               + '<div class="dev-chat-meta">' + escHtml(t.sender_name) + ' • ' + escHtml(t.created_at || '') + '</div>'
-               + escHtml(t.message)
+               + '<div class="dev-chat-meta"><strong>' + escHtml(t.sender_name || (isDev ? 'Developer' : 'CS / Admin')) + '</strong><span>' + escHtml(isDev ? 'Developer' : 'CS') + ' - ' + escHtml(t.created_at || '') + '</span></div>'
+               + '<div class="dev-chat-text">' + escHtml(t.message) + '</div>'
                + '</div>';
         }
       }).join('');
@@ -503,10 +636,29 @@ function closeDeveloperTicketModal() {
   if (overlay) overlay.classList.remove('open');
 }
 
+function updateDeveloperThreadSenderName() {
+  var senderEl = document.getElementById('dev-thread-sender');
+  var senderNameEl = document.getElementById('dev-thread-sender-name');
+  if (!senderEl || !senderNameEl) return;
+  if (senderEl.value === 'developer') {
+    senderNameEl.value = 'Developer';
+    return;
+  }
+  var id = document.getElementById('dev-thread-ticket-id') ? document.getElementById('dev-thread-ticket-id').value : '';
+  var ticket = currentDeveloperTickets.find(function(t) { return t.id == id; });
+  senderNameEl.value = (ticket && ticket.reporter) || 'CS / Admin';
+}
+
 async function submitDeveloperTicketThread() {
   var id = document.getElementById('dev-thread-ticket-id').value;
   var input = document.getElementById('dev-thread-input-msg');
   var msg = input.value.trim();
+  var senderEl = document.getElementById('dev-thread-sender');
+  var senderNameEl = document.getElementById('dev-thread-sender-name');
+  var sender = senderEl ? senderEl.value : 'admin';
+  var senderName = senderNameEl ? senderNameEl.value.trim() : '';
+  if (sender !== 'developer') sender = 'admin';
+  if (!senderName) senderName = sender === 'developer' ? 'Developer' : 'CS / Admin';
   
   if (!id || !msg) return;
   
@@ -517,14 +669,15 @@ async function submitDeveloperTicketThread() {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
         message: msg,
-        sender: 'admin',
-        sender_name: 'CS / Admin'
+        sender: sender,
+        sender_name: senderName
       })
     });
     var data = await res.json();
     if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal mengirim pesan');
     
     input.value = '';
+    await loadDeveloperTickets();
     openDeveloperTicketModal(id); // Reload messages
   } catch (err) {
     alert('Error: ' + err.message);
@@ -541,7 +694,7 @@ async function submitDeveloperTicket(event){
   var payload = {
     title: developerTicketValue('dev-ticket-title'),
     ticket_type: developerSupportActiveTab === 'feature' ? 'feature_request' : 'developer_report',
-    category: developerSupportActiveTab === 'feature' ? 'Feature Request' : developerTicketValue('dev-ticket-category'),
+    category: developerSupportActiveTab === 'feature' ? 'Feature Request' : (DEVELOPER_REPORT_TYPE_CONFIG[developerReportType] || DEVELOPER_REPORT_TYPE_CONFIG.issue).category,
     priority: developerTicketValue('dev-ticket-priority'),
     severity: developerSupportActiveTab === 'report' ? developerTicketValue('dev-ticket-severity') : '',
     description: developerTicketValue('dev-ticket-description'),
@@ -566,7 +719,7 @@ async function submitDeveloperTicket(event){
     var data = await res.json().catch(function(){ return {}; });
     if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal submit ticket');
     ['dev-ticket-title','dev-ticket-description','dev-ticket-impact','dev-ticket-expected-flow','dev-ticket-steps','dev-ticket-actual-result','dev-ticket-expected-result','dev-ticket-reporter','dev-ticket-context','dev-ticket-attachment'].forEach(function(id){ var el = document.getElementById(id); if (el) el.value = ''; });
-    toast(developerSupportActiveTab === 'feature' ? 'Request fitur terkirim' : 'Laporan terkirim');
+    toast(developerSupportActiveTab === 'feature' ? 'Request fitur terkirim' : ((developerReportType === 'feedback' ? 'Feedback' : 'Kendala') + ' terkirim ke Developer'));
     loadDeveloperTickets();
   } catch (err) {
     toast(err.message || 'Gagal submit ticket', 'var(--red)');
@@ -594,7 +747,7 @@ async function updateDeveloperTicket(id){
 }
 
 document.addEventListener('DOMContentLoaded', function(){
-  setDeveloperSupportTab('feature');
+  setDeveloperSupportTab('report');
   loadDeveloperCommunityLinks();
 });
 
@@ -611,7 +764,7 @@ async function updateTicketStatusFromModal() {
     var data = await res.json().catch(function(){ return {}; });
     if (!res.ok || data.success === false) throw new Error(data.error || 'Gagal menyimpan status ticket');
     toast('Status diperbarui');
-    loadDeveloperTickets();
+    await loadDeveloperTickets();
     openDeveloperTicketModal(id);
   } catch (err) {
     toast(err.message || 'Gagal menyimpan status ticket', 'var(--red)');

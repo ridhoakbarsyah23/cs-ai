@@ -21,6 +21,6 @@ var pageTitles = {
   "shipping-upload": ["Upload Resi Ekspedisi","Cocokkan resi ekspedisi dengan pesanan"],
   logs:     ["Analitik","Statistik dan riwayat percakapan"],
   "ai-system": ["Otak AI","Memory, learning, skill, review, scoring, handoff, dan human chat"],
-  "developer-support": ["Bantuan","Request fitur, lapor pengembang, dan akses komunitas."],
+  "developer-support": ["Bantuan","Laporkan kendala, kirim feedback, request fitur, dan chat dengan Developer."],
   settings: ["Pengaturan","Konfigurasi sistem dan integrasi"]
 };

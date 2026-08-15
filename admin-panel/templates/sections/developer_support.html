@@ -1,28 +1,63 @@
       <div class="section" id="section-developer-support">
         <div class="developer-support-shell">
-          <div class="developer-support-tabs" role="tablist" aria-label="Pusat bantuan">
-            <button class="developer-support-tab active" type="button" data-support-tab="feature" onclick="setDeveloperSupportTab('feature')" role="tab" aria-selected="true">Request Fitur</button>
-            <button class="developer-support-tab" type="button" data-support-tab="report" onclick="setDeveloperSupportTab('report')" role="tab" aria-selected="false">Lapor Pengembang</button>
-            <button class="developer-support-tab" type="button" data-support-tab="community" onclick="setDeveloperSupportTab('community')" role="tab" aria-selected="false">Komunitas</button>
+          <div class="developer-help-hero card">
+            <div class="developer-help-copy">
+              <span>Pusat Bantuan</span>
+              <h3>Sampaikan kendala, feedback, atau request fitur ke Developer</h3>
+              <p>Pilih kebutuhan di bawah, isi form singkat, lalu lanjutkan komunikasi lewat chat tiket sampai selesai.</p>
+            </div>
+            <div class="developer-help-steps" aria-label="Alur bantuan">
+              <div><strong>1</strong><span>Pilih kebutuhan</span></div>
+              <div><strong>2</strong><span>Kirim detail</span></div>
+              <div><strong>3</strong><span>Chat dengan Developer</span></div>
+            </div>
+          </div>
+
+          <div class="developer-help-actions" aria-label="Pilihan bantuan cepat">
+            <button class="developer-help-action active" type="button" data-support-shortcut="issue" onclick="openDeveloperSupportIssue()">
+              <i data-lucide="alert-circle" aria-hidden="true"></i>
+              <strong>Laporkan Kendala</strong>
+              <span>Untuk error, data tidak sesuai, atau fitur tidak berjalan.</span>
+            </button>
+            <button class="developer-help-action" type="button" data-support-shortcut="feedback" onclick="openDeveloperSupportFeedback()">
+              <i data-lucide="message-square-text" aria-hidden="true"></i>
+              <strong>Kirim Feedback</strong>
+              <span>Untuk masukan alur kerja, tampilan, atau pengalaman CS.</span>
+            </button>
+            <button class="developer-help-action" type="button" data-support-shortcut="feature" onclick="setDeveloperSupportTab('feature')">
+              <i data-lucide="lightbulb" aria-hidden="true"></i>
+              <strong>Request Fitur</strong>
+              <span>Untuk usulan fitur baru yang dibutuhkan operasional.</span>
+            </button>
+            <button class="developer-help-action" type="button" data-support-shortcut="community" onclick="setDeveloperSupportTab('community')">
+              <i data-lucide="book-open-text" aria-hidden="true"></i>
+              <strong>Panduan & Kontak</strong>
+              <span>Untuk buka grup bantuan, panduan, atau kontak Developer.</span>
+            </button>
           </div>
 
           <div class="developer-support-grid" id="developer-ticket-workspace">
             <form class="developer-ticket-form card" onsubmit="submitDeveloperTicket(event)">
               <div class="card-header">
                 <div>
-                  <div class="card-title" id="dev-ticket-form-title">Request Fitur</div>
-                  <div class="card-sub" id="dev-ticket-form-sub">Kirim usulan fitur agar tim pengembang bisa menilai kebutuhan, prioritas, dan progresnya.</div>
+                  <div class="card-title" id="dev-ticket-form-title">Feedback & Kendala</div>
+                  <div class="card-sub" id="dev-ticket-form-sub">Kirim feedback, kendala, atau pertanyaan teknis agar developer bisa menindaklanjuti dan membalas di ruang chat tiket.</div>
                 </div>
               </div>
 
+              <div class="developer-report-choice" id="dev-report-type-choice" aria-label="Jenis laporan">
+                <button class="active" type="button" data-report-type="issue" onclick="setDeveloperReportType('issue')">Kendala</button>
+                <button type="button" data-report-type="feedback" onclick="setDeveloperReportType('feedback')">Feedback</button>
+              </div>
+
               <div class="form-row">
-                <label class="label" for="dev-ticket-title" id="dev-ticket-title-label">Judul Fitur</label>
-                <input class="input" id="dev-ticket-title" maxlength="160" placeholder="Contoh: Tambahkan export laporan follow up" required>
+                <label class="label" for="dev-ticket-title" id="dev-ticket-title-label">Judul Kendala</label>
+                <input class="input" id="dev-ticket-title" maxlength="160" placeholder="Contoh: CS tidak bisa update status pesanan" required>
               </div>
 
               <div class="developer-form-row-2">
                 <div class="form-row" id="dev-ticket-category-row">
-                  <label class="label" for="dev-ticket-category">Kategori Laporan</label>
+                  <label class="label" for="dev-ticket-category">Kategori</label>
                   <select class="input" id="dev-ticket-category">
                     <option value="Feature Request">Usulan fitur</option>
                     <option value="Bug">Kendala sistem</option>
@@ -46,8 +81,8 @@
               </div>
 
               <div class="form-row">
-                <label class="label" for="dev-ticket-description" id="dev-ticket-description-label">Detail Request</label>
-                <textarea class="textarea" id="dev-ticket-description" rows="6" placeholder="Ceritakan fitur yang dibutuhkan, masalah yang ingin diselesaikan, dan alur yang diharapkan." required></textarea>
+                <label class="label" for="dev-ticket-description" id="dev-ticket-description-label">Detail Kendala</label>
+                <textarea class="textarea" id="dev-ticket-description" rows="6" placeholder="Ceritakan kendalanya: apa yang dilakukan, hasil yang muncul, dan bantuan yang dibutuhkan." required></textarea>
               </div>
 
               <div class="developer-feature-fields" id="dev-feature-fields">
@@ -103,14 +138,14 @@
                 <input class="input" id="dev-ticket-attachment" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,application/pdf">
               </div>
 
-              <button class="btn btn-primary" id="dev-ticket-submit" type="submit">Kirim Request</button>
+              <button class="btn btn-primary" id="dev-ticket-submit" type="submit">Kirim ke Developer</button>
             </form>
 
             <div class="developer-ticket-panel card">
               <div class="card-header developer-ticket-head">
                 <div>
-                  <div class="card-title" id="developer-ticket-panel-title">Request Fitur Masuk</div>
-                  <div class="card-sub" id="developer-ticket-count">Memuat request fitur...</div>
+                  <div class="card-title" id="developer-ticket-panel-title">Riwayat Bantuan</div>
+                  <div class="card-sub" id="developer-ticket-count">Memuat tiket bantuan...</div>
                 </div>
                 <button class="btn btn-ghost btn-sm" type="button" onclick="loadDeveloperTickets()">Refresh</button>
               </div>
@@ -148,7 +183,7 @@
                   <option value="Normal">Normal</option>
                   <option value="Low">Rendah</option>
                 </select>
-                <input class="input" id="dev-filter-q" placeholder="Cari judul, pelapor, atau info terkait" oninput="debounceDeveloperTicketSearch()">
+                <input class="input" id="dev-filter-q" placeholder="Cari judul, nama CS, atau menu terkait" oninput="debounceDeveloperTicketSearch()">
               </div>
 
               <div class="developer-ticket-summary" id="developer-ticket-summary"></div>
@@ -161,7 +196,7 @@
               <div class="developer-community-card card">
                 <div class="developer-community-icon">WA</div>
                 <div>
-                  <div class="card-title">Grup Komunitas</div>
+                  <div class="card-title">Grup Bantuan</div>
                   <div class="card-sub">Tempat diskusi admin, CS, update operasional, dan koordinasi cepat.</div>
                 </div>
                 <button class="btn btn-primary" type="button" onclick="openDeveloperCommunityLink('group')">Buka Grup</button>
@@ -177,8 +212,8 @@
               <div class="developer-community-card card">
                 <div class="developer-community-icon">Dev</div>
                 <div>
-                  <div class="card-title">Kontak Pengembang</div>
-                  <div class="card-sub">Jalur cepat untuk koordinasi teknis yang tidak perlu dibuat sebagai ticket.</div>
+                  <div class="card-title">Kontak Developer</div>
+                  <div class="card-sub">Jalur cepat untuk koordinasi teknis yang tidak perlu dibuat sebagai tiket.</div>
                 </div>
                 <button class="btn btn-ghost" type="button" onclick="openDeveloperCommunityLink('developer')">Hubungi</button>
               </div>
@@ -187,8 +222,8 @@
             <form class="developer-community-settings card" onsubmit="saveDeveloperCommunityLinks(event)">
               <div class="card-header">
                 <div>
-                  <div class="card-title">Atur Link Komunitas</div>
-                  <div class="card-sub">Isi link sekali, lalu tombol komunitas akan langsung memakai link tersebut.</div>
+                  <div class="card-title">Atur Link Bantuan</div>
+                  <div class="card-sub">Isi link sekali, lalu tombol bantuan akan langsung memakai link tersebut.</div>
                 </div>
               </div>
               <div class="developer-community-settings-grid">
@@ -214,14 +249,20 @@
           <!-- Modal Interaktif (Thread) -->
           <div class="dev-modal-overlay" id="dev-ticket-modal">
             <div class="dev-modal-content">
-              <div class="dev-modal-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <h3 id="dev-modal-title" style="margin:0">Tiket</h3>
-                <div style="display:flex; gap:10px; align-items:center;">
+              <div class="dev-modal-header">
+                <div class="dev-modal-title-block">
+                  <span class="dev-modal-kicker">Ruang komunikasi CS dan Developer</span>
+                  <h3 id="dev-modal-title">Tiket</h3>
+                  <p id="dev-modal-subtitle">Diskusi, update status, dan tindak lanjut tersimpan di sini.</p>
+                </div>
+                <div class="dev-modal-tools">
                   <select class="input input-sm" id="dev-modal-status" onchange="updateTicketStatusFromModal()">
                   </select>
-                  <button class="dev-modal-close" onclick="closeDeveloperTicketModal()">×</button>
+                  <button class="dev-modal-close" type="button" onclick="closeDeveloperTicketModal()" aria-label="Tutup">×</button>
                 </div>
               </div>
+              <div class="dev-modal-detail" id="dev-modal-detail"></div>
+
               
               <div class="dev-thread-area" id="dev-thread-messages">
                 <!-- Messages will be rendered here -->
@@ -229,7 +270,12 @@
               
               <div class="dev-thread-input">
                 <input type="hidden" id="dev-thread-ticket-id">
-                <input type="text" id="dev-thread-input-msg" placeholder="Balas ke developer (atau attach screenshot)..." onkeypress="if(event.key === 'Enter') submitDeveloperTicketThread()">
+                <select class="input" id="dev-thread-sender" onchange="updateDeveloperThreadSenderName()">
+                  <option value="admin">CS / Admin</option>
+                  <option value="developer">Developer</option>
+                </select>
+                <input type="text" id="dev-thread-sender-name" placeholder="Nama pengirim" value="CS / Admin">
+                <input type="text" id="dev-thread-input-msg" placeholder="Tulis balasan untuk CS atau Developer..." onkeypress="if(event.key === 'Enter') submitDeveloperTicketThread()">
                 <button class="btn btn-primary" type="button" onclick="submitDeveloperTicketThread()">Kirim</button>
               </div>
             </div>
