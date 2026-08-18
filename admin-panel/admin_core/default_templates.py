@@ -207,6 +207,7 @@ DEFAULT_FAQS = [
     {
         'question': 'Apa manfaat Sukumba untuk kesehatan sendi?',
         'answer': (
+            'Ini untuk manfaat nya\n\n'
             'SUKUMBA dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, '
             'menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu '
             'mengurangi rasa nyeri, serta meredakan pegal linu.'
