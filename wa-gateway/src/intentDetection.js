@@ -57,7 +57,7 @@ function isShippingCourierQuestion(text) {
 }
 
 function localBenefitReply() {
-  return 'SUKUMBA dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu.';
+  return 'Ini untuk manfaat nya\n\nSUKUMBA dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu.';
 }
 
 function localCompositionReply() {
