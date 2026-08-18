@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import ai_service_v2
 
@@ -148,6 +149,24 @@ class ResponseQualityRegressionTest(unittest.TestCase):
         self.assertNotIn("stamina hubungan", content)
         self.assertEqual(updates.get("consultation_topic"), "general_health")
         self.assertEqual(updates.get("pending_slot"), "pain_detail")
+
+    def test_product_priority_template_reply_is_guarded(self):
+        def raw_template(*_args, **_kwargs):
+            return (
+                "Kami tidak menjual produk secara langsung",
+                "product_info",
+                "raw_product_template",
+                {"active_flow": "product"},
+            )
+
+        with patch("sukumba_core.ai_service_logic.syifa_template_router", side_effect=raw_template):
+            payload = self.ask("manfaat sukumba kak")
+
+        content = self.reply_text(payload)
+        self.assertEqual(payload["_meta"]["agent"], "raw_product_template")
+        self.assertNotIn("Kami tidak menjual produk secara langsung", content)
+        self.assertIn("Mau lanjut tanya produk Sukumba atau konsultasi dulu", content)
+
 
     def test_health_hilang_timbul_is_not_delivery_complaint(self):
         from sukumba_core import operational_helpers

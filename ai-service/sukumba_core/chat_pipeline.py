@@ -156,6 +156,13 @@ def handle_product_priority(context, deps):
             'last_offer_type': 'contextual_price',
             'state_confidence': 'high',
         })
+        price_reply = deps.guard_reply(price_reply, 'product_info')
+        price_reply = deps.avoid_unsupported_duration_reply(
+            price_reply, context.raw_content, context.profile, context.history
+        )
+        price_reply = deps.anti_repeat_question_reply(
+            price_reply, context.raw_content, context.profile, context.history
+        )
         summary = deps.update_memory_summary(
             context.existing_summary,
             context.raw_content,
@@ -190,6 +197,13 @@ def handle_product_priority(context, deps):
         updates = deps.product_context_updates('high')
     if not isinstance(updates, dict):
         updates = deps.product_context_updates('high')
+    reply = deps.guard_reply(reply, intent)
+    reply = deps.avoid_unsupported_duration_reply(
+        reply, context.raw_content, context.profile, context.history
+    )
+    reply = deps.anti_repeat_question_reply(
+        reply, context.raw_content, context.profile, context.history
+    )
     summary = deps.update_memory_summary(
         context.existing_summary,
         context.raw_content,

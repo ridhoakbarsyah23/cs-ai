@@ -167,7 +167,7 @@ def deterministic_product_reply(raw_text, deps, profile=None, history=None):
     if re.search(r'\b(harga|harganya|berapa|promo|ongkir|cod|paket)\b', lower):
         return deps.template_promo_sukumba()
     if re.search(r'\b(manfaat(nya)?|khasiat(nya)?|buat\s+apa|fungsi(nya)?|kegunaan(nya)?)\b', lower):
-        return "SUKUMBA dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu."
+        return "Manfaat Sukumba (SUKUMBA) dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu."
     if re.search(r'\b(bentuk|berupa|pil|kapsul|cair|susu)\b', lower):
         return "Sukumba bentuknya susu bubuk, Kak, bukan pil atau kapsul. Diseduh pakai air hangat lalu diminum sesudah makan."
     return (

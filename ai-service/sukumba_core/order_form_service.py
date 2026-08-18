@@ -427,7 +427,10 @@ def _format_order_confirmation(order, shipping_quote_fn=None):
     quote_result = None
 
     if not missing and shipping_quote_fn:
-        quote_result = shipping_quote_fn(order)
+        try:
+            quote_result = shipping_quote_fn(order)
+        except Exception:
+            quote_result = None
         if quote_result and quote_result.get('total_label'):
             payment_display = _display_payment(order.get('payment'))
             total_block = (
