@@ -15,14 +15,6 @@
 
 <body>
   <main class="login-shell">
-    <div class="login-glow" aria-hidden="true">
-      <div class="glow glow-blue"></div>
-      <div class="glow glow-cyan"></div>
-      <div class="glow glow-indigo"></div>
-    </div>
-
-    <div class="login-grid" aria-hidden="true"></div>
-
     <div class="login-wrap">
       <div class="brand">
         <div class="brand-mark">
@@ -31,29 +23,22 @@
       </div>
 
       <section class="login-card" id="loginCard">
-        <div class="login-progress" aria-hidden="true"></div>
-
         <div class="login-status" id="loginStatus" role="status" aria-live="polite">
           <div class="status-ring">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2" aria-hidden="true">
-              <path d="M12 2v4"></path>
-              <path d="M12 18v4"></path>
-              <path d="m4.93 4.93 2.83 2.83"></path>
-              <path d="m16.24 16.24 2.83 2.83"></path>
-              <path d="M2 12h4"></path>
-              <path d="M18 12h4"></path>
-              <path d="m4.93 19.07 2.83-2.83"></path>
-              <path d="m16.24 7.76 2.83-2.83"></path>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" stroke-opacity="0.25"></circle>
+              <path d="M12 2a10 10 0 0 1 10 10"></path>
             </svg>
           </div>
-          <p>Mengamankan sesi admin...</p>
+          <p>Memverifikasi...</p>
         </div>
-        <div class="card-heading">
-          <h2>
-            Masuk ke Closingin AI
-          </h2>
-        </div>
+
+        <div class="card-content">
+          <div class="card-heading">
+            <h2>
+              Masuk ke Closingin AI
+            </h2>
+          </div>
 
         {% if error %}
         <div role="alert" class="alert-error">
@@ -120,6 +105,7 @@
           <p>
             Akses terbatas untuk tim CS.
           </p>
+        </div>
         </div>
       </section>
 
