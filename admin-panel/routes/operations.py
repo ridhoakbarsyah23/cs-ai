@@ -1723,34 +1723,45 @@ def reset_customer_memory(user_number):
 @operations_bp.route('/api/analytics', methods=['GET'])
 @login_required
 def get_analytics():
+    allowed_days = {1, 7, 30, 90}
+    days = request.args.get('days', 7, type=int)
+    if days not in allowed_days:
+        days = 7
     today = datetime.now().strftime('%Y-%m-%d')
+    period_start = (datetime.now() - timedelta(days=days - 1)).strftime('%Y-%m-%d')
     with get_db() as conn:
         c = conn.cursor()
-        c.execute("SELECT COUNT(*) FROM conversation_history WHERE role='user'")
+        c.execute("SELECT COUNT(*) FROM conversation_history WHERE role='user' AND DATE(timestamp) >= DATE(?)", (period_start,))
         total = c.fetchone()[0]
         c.execute("SELECT COUNT(*) FROM conversation_history WHERE role='user' AND timestamp LIKE ?", (today + '%',))
         today_count = c.fetchone()[0]
-        c.execute("SELECT COUNT(DISTINCT user_number) FROM conversation_history WHERE role='user'")
+        c.execute("SELECT COUNT(DISTINCT user_number) FROM conversation_history WHERE role='user' AND DATE(timestamp) >= DATE(?)", (period_start,))
         unique_users = c.fetchone()[0]
         c.execute("""SELECT DATE(timestamp) as day, COUNT(*) as count FROM conversation_history
-                     WHERE role='user' AND timestamp >= DATE('now', '-7 days') GROUP BY day ORDER BY day""")
+                     WHERE role='user' AND DATE(timestamp) >= DATE(?) GROUP BY day ORDER BY day""", (period_start,))
         daily = [{'day': r[0], 'count': r[1]} for r in c.fetchall()]
         c.execute("""SELECT user_number, COUNT(*) as count FROM conversation_history
-                     WHERE role='user' GROUP BY user_number ORDER BY count DESC LIMIT 5""")
+                     WHERE role='user' AND DATE(timestamp) >= DATE(?) GROUP BY user_number ORDER BY count DESC LIMIT 5""", (period_start,))
         top_users = [{'number': r[0], 'count': r[1]} for r in c.fetchall()]
 
         # Tambahan metrik bisnis
-        c.execute("SELECT COUNT(*) FROM leads")
+        c.execute("SELECT COUNT(*) FROM leads WHERE DATE(COALESCE(NULLIF(first_seen_at, ''), created_at)) >= DATE(?)", (period_start,))
         total_leads = c.fetchone()[0]
-        c.execute("SELECT COUNT(*) FROM closings")
+        c.execute("SELECT COUNT(*) FROM closings WHERE DATE(COALESCE(NULLIF(timestamp, ''), created_at)) >= DATE(?)", (period_start,))
         total_closings = c.fetchone()[0]
-        c.execute("SELECT COUNT(*) FROM human_handoffs")
+        c.execute("SELECT COUNT(*) FROM human_handoffs WHERE DATE(COALESCE(NULLIF(created_at, ''), updated_at)) >= DATE(?)", (period_start,))
         total_handoffs = c.fetchone()[0]
 
     return jsonify({
         'total': total, 'today': today_count, 'unique_users': unique_users,
         'daily': daily, 'top_users': top_users,
-        'total_leads': total_leads, 'total_closings': total_closings, 'total_handoffs': total_handoffs
+        'total_leads': total_leads, 'total_closings': total_closings, 'total_handoffs': total_handoffs,
+        'days': days, 'period_start': period_start, 'period_end': today,
+        'funnel': [
+            {'label': 'Chat', 'value': total},
+            {'label': 'Lead', 'value': total_leads},
+            {'label': 'Closing', 'value': total_closings},
+        ]
     })
 
 

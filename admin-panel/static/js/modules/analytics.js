@@ -3,10 +3,13 @@
 // ================================================================
 var analyticsRefreshTimer = null;
 var analyticsLogsPage = 1;
+var analyticsPeriodDays = 7;
+var analyticsDailyChartInstance = null;
+var analyticsFunnelChartInstance = null;
 
 async function loadAnalytics(){
   try{
-    var data = await (await fetch("/api/analytics")).json();
+    var data = await (await fetch("/api/analytics?days=" + analyticsPeriodDays)).json();
     document.getElementById("stat-total").textContent = data.total;
     document.getElementById("stat-today").textContent = data.today;
     document.getElementById("stat-users").textContent = data.unique_users;
@@ -14,12 +17,16 @@ async function loadAnalytics(){
     // Metrik Bisnis
     if (document.getElementById("stat-closings")) {
       document.getElementById("stat-closings").textContent = data.total_closings;
-      var conversionRate = data.total_leads > 0 ? ((data.total_closings / data.total_leads) * 100).toFixed(1) : 0;
+      var conversionRate = data.total_leads > 0 ? ((data.total_closings / data.total_leads) * 100).toFixed(1) : "0.0";
       document.getElementById("stat-conversion-rate").textContent = conversionRate + "% Konversi";
     }
     if (document.getElementById("stat-handoffs")) {
       document.getElementById("stat-handoffs").textContent = data.total_handoffs;
     }
+    var labels = {1: "Hari ini", 7: "7 hari terakhir", 30: "30 hari terakhir", 90: "90 hari terakhir"};
+    document.getElementById("analytics-period-label").textContent = labels[data.days] || labels[7];
+    renderAnalyticsChart(data.daily || [], data.period_start, data.period_end);
+    renderAnalyticsFunnel(data.funnel || []);
 
     var medals = ["🥇","🥈","🥉","4️⃣","5️⃣"];
     var el = document.getElementById("top-users");
@@ -32,6 +39,167 @@ async function loadAnalytics(){
       el.appendChild(div);
     });
   } catch(e){}
+}
+
+function changeAnalyticsPeriod(value){
+  analyticsPeriodDays = parseInt(value, 10) || 7;
+  analyticsLogsPage = 1;
+  refreshAnalyticsPage();
+}
+
+function renderAnalyticsChart(daily, periodStart, periodEnd){
+  var el = document.getElementById("analytics-daily-chart");
+  if(!el) return;
+  var counts = {};
+  (daily || []).forEach(function(item){ counts[item.day] = Number(item.count) || 0; });
+  function localDate(value){
+    var parts = String(value || "").split("-").map(Number);
+    return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+  }
+  function dateKey(value){
+    return value.getFullYear() + "-" + String(value.getMonth() + 1).padStart(2, "0") + "-" + String(value.getDate()).padStart(2, "0");
+  }
+  
+  var cursor = localDate(periodStart);
+  var end = localDate(periodEnd);
+  var categories = [];
+  var seriesData = [];
+  
+  var isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.getAttribute('data-theme') === 'brand-dark';
+
+  while(cursor <= end){
+    var day = dateKey(cursor);
+    var label = cursor.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    categories.push(label);
+    seriesData.push(counts[day] || 0);
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  var options = {
+    series: [{
+      name: 'Pesan',
+      data: seriesData
+    }],
+    chart: {
+      type: 'area',
+      height: 250,
+      fontFamily: '"Plus Jakarta Sans", sans-serif',
+      toolbar: { show: false },
+      background: 'transparent',
+      animations: { enabled: true, easing: 'easeinout', speed: 800 }
+    },
+    colors: ['#0ea5e9'],
+    fill: {
+      type: 'gradient',
+      gradient: {
+        shadeIntensity: 1,
+        opacityFrom: 0.4,
+        opacityTo: 0.05,
+        stops: [0, 90, 100]
+      }
+    },
+    dataLabels: { enabled: false },
+    stroke: { curve: 'smooth', width: 2 },
+    xaxis: {
+      categories: categories,
+      axisBorder: { show: false },
+      axisTicks: { show: false },
+      tooltip: { enabled: false }
+    },
+    theme: { mode: isDark ? 'dark' : 'light' },
+    grid: {
+      strokeDashArray: 4,
+      xaxis: { lines: { show: true } }
+    }
+  };
+
+  if(analyticsDailyChartInstance) {
+    analyticsDailyChartInstance.updateOptions({
+      xaxis: { categories: categories },
+      theme: { mode: isDark ? 'dark' : 'light' }
+    }, false, false);
+    analyticsDailyChartInstance.updateSeries([{ data: seriesData }]);
+  } else {
+    el.innerHTML = '';
+    analyticsDailyChartInstance = new ApexCharts(el, options);
+    analyticsDailyChartInstance.render();
+  }
+}
+
+function renderAnalyticsFunnel(items){
+  var el = document.getElementById("analytics-funnel");
+  if(!el) return;
+  
+  var categories = [];
+  var seriesData = [];
+  
+  var isDark = document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.getAttribute('data-theme') === 'brand-dark';
+
+  (items || []).forEach(function(item){
+    categories.push(item.label);
+    seriesData.push(Number(item.value) || 0);
+  });
+
+  var options = {
+    series: [{
+      name: 'Jumlah',
+      data: seriesData
+    }],
+    chart: {
+      type: 'bar',
+      height: 250,
+      fontFamily: '"Plus Jakarta Sans", sans-serif',
+      toolbar: { show: false },
+      background: 'transparent'
+    },
+    plotOptions: {
+      bar: {
+        borderRadius: 4,
+        horizontal: true,
+        barHeight: '50%',
+        colors: {
+          ranges: [{
+            from: 0,
+            to: 99999999,
+            color: '#10b981'
+          }]
+        }
+      }
+    },
+    dataLabels: {
+      enabled: true,
+      textAnchor: 'start',
+      style: {
+        colors: ['#fff']
+      },
+      offsetX: 0,
+      dropShadow: { enabled: true }
+    },
+    xaxis: {
+      categories: categories,
+      axisBorder: { show: false }
+    },
+    grid: {
+      strokeDashArray: 4,
+      xaxis: { lines: { show: true } },
+      yaxis: { lines: { show: false } }
+    },
+    theme: {
+      mode: isDark ? 'dark' : 'light'
+    }
+  };
+
+  if(analyticsFunnelChartInstance) {
+    analyticsFunnelChartInstance.updateOptions({
+      xaxis: { categories: categories },
+      theme: { mode: isDark ? 'dark' : 'light' }
+    }, false, false);
+    analyticsFunnelChartInstance.updateSeries([{ data: seriesData }]);
+  } else {
+    el.innerHTML = '';
+    analyticsFunnelChartInstance = new ApexCharts(el, options);
+    analyticsFunnelChartInstance.render();
+  }
 }
 
 function refreshAnalyticsPage(){

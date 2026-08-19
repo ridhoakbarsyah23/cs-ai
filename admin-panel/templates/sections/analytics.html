@@ -1,11 +1,35 @@
       <!-- LOGS -->
       <div class="section" id="section-logs">
+        <div class="analytics-toolbar">
+          <div>
+            <div class="card-title">Performa percakapan</div>
+            <div class="card-sub" id="analytics-period-label">7 hari terakhir</div>
+          </div>
+          <label class="analytics-period-control">Periode
+            <select id="analytics-period" onchange="changeAnalyticsPeriod(this.value)">
+              <option value="1">Hari ini</option>
+              <option value="7" selected>7 hari</option>
+              <option value="30">30 hari</option>
+              <option value="90">90 hari</option>
+            </select>
+          </label>
+        </div>
         <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
           <div class="stat-card teal"><div class="stat-label">Total Pesan</div><div class="stat-value" id="stat-total">&mdash;</div><div class="stat-trend">Semua waktu</div><div class="stat-icon">&#x1F4AC;</div></div>
           <div class="stat-card blue"><div class="stat-label">Hari Ini</div><div class="stat-value" id="stat-today">&mdash;</div><div class="stat-trend">Percakapan baru</div><div class="stat-icon">&#x1F4C5;</div></div>
           <div class="stat-card green"><div class="stat-label">Leads Masuk</div><div class="stat-value" id="stat-users">&mdash;</div><div class="stat-trend">Total unik</div><div class="stat-icon">&#x1F465;</div></div>
           <div class="stat-card purple"><div class="stat-label">Konversi Closing</div><div class="stat-value" id="stat-closings">&mdash;</div><div class="stat-trend" id="stat-conversion-rate">0% Konversi</div><div class="stat-icon">&#x1F6D2;</div></div>
           <div class="stat-card orange"><div class="stat-label">Bantuan Manusia</div><div class="stat-value" id="stat-handoffs">&mdash;</div><div class="stat-trend">Tiket handoff</div><div class="stat-icon">&#x1F6A8;</div></div>
+        </div>
+        <div class="analytics-overview-grid">
+          <div class="card analytics-chart-card">
+            <div class="card-header"><div><div class="card-title">Tren Chat Harian</div><div class="card-sub">Pesan customer per hari</div></div></div>
+            <div class="analytics-chart" id="analytics-daily-chart"></div>
+          </div>
+          <div class="card analytics-funnel-card">
+            <div class="card-header"><div><div class="card-title">Funnel Percakapan</div><div class="card-sub">Ringkasan periode terpilih</div></div></div>
+            <div id="analytics-funnel"></div>
+          </div>
         </div>
         <div class="card" style="margin-bottom:20px">
           <div class="card-header"><div class="card-title">&#x1F3C6; User Paling Aktif</div></div>
