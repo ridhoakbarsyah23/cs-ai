@@ -245,6 +245,37 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
                 self.assertIn("Sama-sama Kak", content)
                 self.assertNotIn("Hallo Kak, salam kenal", content)
 
+    def test_thank_you_reply_matches_active_flow(self):
+        cases = [
+            ({"active_flow": "consultation"}, "Semoga penjelasannya membantu"),
+            ({"active_flow": "male_health"}, "Semoga penjelasannya membantu"),
+            ({"active_flow": "order"}, "Pesanan Anda segera kami proses"),
+            ({"active_flow": "product_info"}, "Ada lagi yang bisa dibantu"),
+        ]
+        for profile, expected in cases:
+            with self.subTest(profile=profile):
+                content = self.ask("terimakasih", profile=profile)["choices"][0]["message"]["content"]
+                self.assertIn(expected, content)
+
+    def test_thank_you_reply_infers_context_from_history(self):
+        history = [
+            {"role": "assistant", "content": "Baik Kak, pesanan Kakak sedang kami proses."},
+        ]
+        payload = self.client.post(
+            "/ai-chat",
+            json={
+                "content": "terimakasih",
+                "history": history,
+                "profile": {},
+                "userNumber": "6281390277240",
+                "knowledgeContext": "",
+                "companyInfo": {},
+                "photoCatalog": [],
+            },
+            headers={"X-Internal-Key": ai_service_v2.INTERNAL_API_KEY},
+        ).get_json()
+        self.assertIn("Pesanan Anda segera kami proses", payload["choices"][0]["message"]["content"])
+
 
 class GreetingRoutingRegressionTest(unittest.TestCase):
     def setUp(self):
@@ -304,6 +335,27 @@ class GreetingRoutingRegressionTest(unittest.TestCase):
         content = payload["choices"][0]["message"]["content"]
         self.assert_human_greeting(content, "Waalaikumsalam Kak, salam kenal ini dengan CS Syifa.")
         self.assertNotIn("saya bantu cek ongkirnya", content.lower())
+
+    def test_time_greeting_stays_greeting_after_order_state(self):
+        for message, opening in [
+            ("pagi", "Pagi Kak, salam kenal ini dengan CS Syifa."),
+            ("siang", "Siang Kak, salam kenal ini dengan CS Syifa."),
+            ("sore", "Sore Kak, salam kenal ini dengan CS Syifa."),
+            ("malam", "Malam Kak, salam kenal ini dengan CS Syifa."),
+        ]:
+            with self.subTest(message=message):
+                payload = self.ask(
+                    message,
+                    profile={
+                        "active_flow": "order",
+                        "active_stage": "awaiting_order_form",
+                        "pending_slot": "order_form",
+                    },
+                )
+                self.assertEqual(payload["_meta"]["intent"], "greeting")
+                self.assert_human_greeting(
+                    payload["choices"][0]["message"]["content"], opening
+                )
 
 
 class ProductInfoRoutingRegressionTest(unittest.TestCase):

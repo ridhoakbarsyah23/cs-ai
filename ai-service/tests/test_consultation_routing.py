@@ -44,6 +44,48 @@ class ConsultationRoutingRegressionTest(unittest.TestCase):
         self.assertIn("berapa lama", content.lower())
         self.assertNotIn("keluhan pegal/linu", content.lower())
 
+    def test_short_nerve_complaint_starts_contextual_consultation(self):
+        payload = self.ask("saraf kejepit")
+        content = payload["choices"][0]["message"]["content"].lower()
+
+        self.assertEqual(payload["_meta"]["intent"], "male_health")
+        self.assertIn("saraf kejepit", content)
+        self.assertIn("sudah berapa lama", content)
+        self.assertIn("kesemutan/kebas", content)
+        self.assertNotIn("sukumba bisa dibantu sebagai support", content)
+
+    def test_long_nerve_complaint_keeps_location_and_duration(self):
+        payload = self.ask(
+            "saya mau tanya, sudah 2 minggu terasa seperti saraf terjepit di pinggang setelah duduk lama"
+        )
+        content = payload["choices"][0]["message"]["content"].lower()
+
+        self.assertEqual(payload["_meta"]["intent"], "male_health")
+        self.assertIn("saraf kejepit", content)
+        self.assertIn("pinggang", content)
+        self.assertIn("2 minggu", content)
+        self.assertIn("nyeri menjalar", content)
+
+    def test_nerve_complaint_overrides_stale_male_vitality_context(self):
+        payload = self.ask(
+            "saraf kejepit di pinggang, stamina saya juga sedang turun",
+            history=[
+                {"role": "assistant", "content": "Untuk vitalitas pria, usia Kakak berapa?"},
+            ],
+            profile={
+                "active_flow": "consultation",
+                "consultation_topic": "male_vitality",
+                "pending_slot": "age_duration",
+                "complaint": "vitalitas pria menurun",
+            },
+        )
+        content = payload["choices"][0]["message"]["content"].lower()
+
+        self.assertEqual(payload["_meta"]["intent"], "male_health")
+        self.assertIn("saraf kejepit", content)
+        self.assertIn("pinggang", content)
+        self.assertNotIn("vitalitas pria terasa", content)
+
     def test_new_same_family_complaint_does_not_inherit_old_duration(self):
         stale_profile = {
             "active_flow": "consultation",
@@ -481,6 +523,31 @@ class ConsultationRoutingRegressionTest(unittest.TestCase):
         self.assertNotIn("maag/asam lambung", content)
         self.assertNotIn("telat makan", content)
         self.assertEqual(updates.get("duration"), "1 minggu")
+
+    def test_duration_answer_does_not_use_stale_order_form_state(self):
+        payload = self.ask(
+            "6 bulan kak",
+            history=[
+                {"role": "user", "content": "akhir akhir ini pinggang saya linu kak"},
+                {"role": "assistant", "content": "Pinggangnya terasa sejak kapan, Kak?"},
+            ],
+            profile={
+                "active_flow": "order",
+                "active_stage": "awaiting_order_form",
+                "pending_slot": "order_form",
+                "last_question_id": "ask_order_form",
+                "last_offer_type": "order_form",
+                "conversation_mode": "consultation",
+                "consultation_topic": "general_health",
+                "complaint": "pegal/linu di pinggang",
+            },
+        )
+        content = payload["choices"][0]["message"]["content"].lower()
+
+        self.assertEqual(payload["_meta"]["intent"], "male_health")
+        self.assertIn("6 bulan", content)
+        self.assertNotIn("alamat jalan", content)
+        self.assertNotIn("form order", content)
 
     def test_two_specific_areas_asks_priority_and_area_triggers(self):
         payload = self.ask(
