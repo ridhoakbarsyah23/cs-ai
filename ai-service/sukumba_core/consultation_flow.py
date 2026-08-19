@@ -118,6 +118,23 @@ def pain_consult_next_step(profile=None, raw_text=''):
     last_question_id = profile.get('last_question_id') or ''
     text = _pain_context_text(profile, raw_text).lower()
 
+    consultation_context = (
+        profile.get('conversation_mode') == 'consultation'
+        or profile.get('consultation_topic')
+        or profile.get('consultation_stage')
+        or profile.get('complaint')
+        or profile.get('complaint_detail')
+        or last_question_id.startswith('ask_') and last_question_id in {
+            'ask_complaint', 'ask_age_duration', 'ask_pain_detail',
+            'ask_digestive_detail', 'ask_stamina_timing', 'ask_risk_factors',
+            'ask_lifestyle', 'ask_bp'
+        }
+    )
+    if consultation_context and _DURATION_RE.search(str(raw_text or '')):
+        active_flow = 'consultation'
+        pending_slot = ''
+        last_question_id = ''
+
     if active_flow == 'order' or pending_slot == 'order_form' or last_question_id == 'ask_order_form':
         return 'order_form', 'form order lengkap'
     if pending_slot == 'package_choice' or last_question_id == 'ask_package_choice':

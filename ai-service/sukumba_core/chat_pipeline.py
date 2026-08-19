@@ -26,6 +26,7 @@ class ChatPipelineDeps:
     enrich_consultation_state: Callable
     get_memory_summary: Callable
     is_test_probe: Callable
+    is_greeting_message: Callable
     deterministic_safe_reply: Callable
     is_conversation_wrap_up: Callable
     conversation_wrap_up_reply: Callable
@@ -130,7 +131,7 @@ def handle_wrap_up(context, deps):
         return None
     is_closing = deps.is_clear_closing(context.raw_content)
     return _result(
-        reply=deps.conversation_wrap_up_reply(context.raw_content),
+        reply=deps.conversation_wrap_up_reply(context.raw_content, context.profile, context.history),
         intent='closing' if is_closing else 'conversation',
         agent='closing_agent' if is_closing else 'ack_agent',
         profile_updates={
@@ -424,6 +425,10 @@ def run_chat_pipeline(context, deps):
         result = handler(context, deps)
         if result:
             return result
+
+    # Greetings must stay greetings even when a previous turn left order state active.
+    if deps.is_greeting_message(context.raw_content):
+        return handle_orchestrator(context, deps)
 
     order_result = deps.route_order(context)
     if order_result:

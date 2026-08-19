@@ -266,7 +266,7 @@ def consultation_need_context(raw_text, profile=None, history=None):
     digestive_pattern = r'\b(maag|magg|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|perut\s+begah|begah|kembung|mual|enek|eneg|asam\s+lambung\s+naik|asam\s+naik|sendawa|mulut\s+pahit|tenggorokan\s+panas|dada\s+panas|heartburn)\b'
     if re.search(digestive_pattern, raw_lower):
         return 'digestive'
-    pain_match = re.search(r'\b(pegal|pegel|pagel|linu|ngilu|nyeri\s+sendi|nyeri\s+otot|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|ketarik|tertarik|cekot(?:-cekot)?|cenut(?:-cenut)?|kesemutan|kebas|bengkak|sendi|otot|badan\s+sakit|badan\s+remuk|badan|kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki)\b|di\s*bagian\s+\w+', raw_lower)
+    pain_match = re.search(r'\b(pegal|pegel|pagel|linu|ngilu|nyeri\s+sendi|nyeri\s+otot|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|ketarik|tertarik|cekot(?:-cekot)?|cenut(?:-cenut)?|kesemutan|kebas|saraf\s+(?:ke)?jepit|saraf\s+terjepit|bengkak|sendi|otot|badan\s+sakit|badan\s+remuk|badan|kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki)\b|di\s*bagian\s+\w+', raw_lower)
     negated_vitality = re.search(
         r'\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:ke\s+)?(?:arah\s+)?(?:masalah\s+)?(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b|'
         r'\b(?:sendi|otot|pegal|pegel|linu|nyeri|sakit|lutut|kaki|pinggang|punggung|bahu)\b.{0,60}\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b',
@@ -1184,6 +1184,17 @@ def general_sukumba_consult_reply(current, need, raw_text=''):
             "Keluhan ini sudah berapa lama? Biasanya kambuh setelah telat makan, kopi, pedas/asam, stres, atau langsung rebahan setelah makan?"
         )
     if need == 'pegal/linu':
+        if re.search(r'\bsaraf\s+(?:ke)?jepit\b|\bsaraf\s+terjepit\b', _lower_text(raw_text)):
+            nerve_location = location or 'bagian yang terasa'
+            if duration:
+                return (
+                    f"Saya pahami Kak, Kakak menyebut keluhan yang diduga saraf kejepit di {nerve_location} dan sudah sekitar {duration}. "
+                    "Saya tidak bisa memastikan diagnosis lewat chat. Ada kesemutan/kebas, kelemahan anggota tubuh, nyeri menjalar, atau sulit berjalan tidak Kak?"
+                )
+            return (
+                f"Saya pahami Kak, Kakak menyebut keluhan yang diduga saraf kejepit di {nerve_location}. "
+                "Saya tidak bisa memastikan diagnosis lewat chat. Sudah berapa lama, dan apakah ada kesemutan/kebas, nyeri menjalar, atau kelemahan anggota tubuh?"
+            )
         timing = _pain_timing_label(raw_text)
         quality = _pain_quality_from_context(raw_text) or 'pegal/linu'
         if location and duration and timing:

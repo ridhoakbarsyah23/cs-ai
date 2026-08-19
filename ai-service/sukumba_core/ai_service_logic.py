@@ -233,7 +233,7 @@ def is_product_info_acceptance(text, history):
     return False
 
 CONSULTATION_CONTEXT_RE = re.compile(
-    r'\b(konsultasi|konsul|keluhan|pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak|kesemutan|kebas|stamina|capek|cape|lelah|lemes|kurang\s+tenaga|vitalitas|ereksi|loyo|cepat\s+keluar|ejakulasi|diabetes|tensi|jantung|pola\s+tidur|rokok|stres|stress)\b|berapa\s+lama|paling\s+terasa|bagian\s+mana|bangun\s+tidur|naik\s*turun|tangga',
+    r'\b(konsultasi|konsul|keluhan|pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak|kesemutan|kebas|saraf\s+(?:ke)?jepit|saraf\s+terjepit|stamina|capek|cape|lelah|lemes|kurang\s+tenaga|vitalitas|ereksi|loyo|cepat\s+keluar|ejakulasi|diabetes|tensi|jantung|pola\s+tidur|rokok|stres|stress)\b|berapa\s+lama|paling\s+terasa|bagian\s+mana|bangun\s+tidur|naik\s*turun|tangga',
     re.IGNORECASE,
 )
 
@@ -510,8 +510,8 @@ def profile_to_prompt(profile):
 def active_consultation_context_prompt(raw_text='', profile=None, history=None):
     return consultation_helpers.active_consultation_context_prompt(raw_text, normalize_profile(profile), history)
 
-def conversation_wrap_up_reply(raw_text):
-    return conversation_helpers.conversation_wrap_up_reply(raw_text)
+def conversation_wrap_up_reply(raw_text, profile=None, history=None):
+    return conversation_helpers.conversation_wrap_up_reply(raw_text, profile=profile, history=history)
 
 def payment_method_reply(raw_text):
     payment_info = get_settings().get('payment_info', 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991')
@@ -1825,6 +1825,7 @@ def chat_pipeline_deps():
         enrich_consultation_state=enrich_consultation_state,
         get_memory_summary=get_memory_summary,
         is_test_probe=is_test_probe,
+        is_greeting_message=is_greeting_message,
         deterministic_safe_reply=deterministic_safe_reply,
         is_conversation_wrap_up=is_conversation_wrap_up,
         conversation_wrap_up_reply=conversation_wrap_up_reply,

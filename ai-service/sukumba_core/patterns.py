@@ -30,7 +30,7 @@ GENERAL_HEALTH_PATTERNS = [
     r'\bkram\b', r'\bkeram\b', r'\bketarik\b', r'\btertarik\b', r'\bcekot(?:-cekot)?\b', r'\bcenut(?:-cenut)?\b',
     r'\bkaku\b', r'\bkemeng\b', r'\bencok\b', r'\bremuk\b', r'\bkesemutan\b', r'\bkebas\b', r'\bbengkak\b', r'\bsendi\b', r'\botot\b', r'\bkaki\b', r'\blutut\b',
     r'\bbetis\b', r'\bpaha\b', r'\bbadan\b', r'\bpinggang\b', r'\bpunggung\b',
-    r'\bbahu\b', r'\btangan\b', r'\btelapak\s+kaki\b',
+    r'\bbahu\b', r'\btangan\b', r'\btelapak\s+kaki\b', r'\bsaraf\s+(?:ke)?jepit\b', r'\bsaraf\s+terjepit\b',
     r'\b(?:di\s*bagian|dibagian|bagian)\s+(?:kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki)\b',
     r'\b(?:terasa(?:nya)?|rasanya|sakitnya|nyerinya|pegalnya|linunya)\s+(?:di\s*)?(?:kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki|badan|pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|ketarik|tertarik|cekot(?:-cekot)?|cenut(?:-cenut)?)\b',
 ]

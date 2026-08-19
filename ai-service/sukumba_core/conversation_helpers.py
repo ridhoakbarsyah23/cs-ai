@@ -71,13 +71,59 @@ def is_conversation_wrap_up(raw_text, history=None, profile=None, is_waiting_for
     )
 
 
-def closing_thank_you_reply(raw_text):
+def closing_thank_you_reply(raw_text, profile=None, history=None):
     lower = compact_user_text(raw_text)
-    if re.search(r'\b(bye|dadah|sampai\s+jumpa)\b', lower):
+    is_bye = bool(re.search(r'\b(bye|dadah|sampai\s+jumpa)\b', lower))
+
+    profile = profile if isinstance(profile, dict) else {}
+    active_flow = str(profile.get('active_flow') or '').lower().strip()
+    if active_flow in {'', 'conversation', 'triage'}:
+        profile_text = ' '.join(
+            str(profile.get(key) or '')
+            for key in ('active_stage', 'pending_slot', 'last_question_id', 'consultation_topic', 'complaint', 'summary')
+        ).lower()
+        recent_text = ' '.join(
+            str(item.get('content') or '')
+            for item in (history or [])[-6:]
+            if isinstance(item, dict) and item.get('role') in {'user', 'assistant'}
+        ).lower()
+        context_text = f'{profile_text} {recent_text}'
+        if re.search(r'\b(keluhan|konsultasi|nyeri|sakit|pegal|tensi|gula darah|aturan minum)\b', context_text):
+            active_flow = 'consultation'
+        elif re.search(r'\b(order|pesan|pesanan|transfer|pembayaran|alamat|pengiriman|resi|kurir)\b', context_text):
+            active_flow = 'order'
+        elif re.search(r'\b(produk|harga|promo|manfaat|sukumba)\b', context_text):
+            active_flow = 'product'
+
+    if active_flow in {'male_health', 'health', 'complaint'}:
+        active_flow = 'consultation'
+    elif active_flow in {'product_info', 'catalog', 'inquiry'}:
+        active_flow = 'product'
+
+    # For consultation flow - emphasize care and offer to help more
+    if active_flow == 'consultation':
+        if is_bye:
+            return "Siap Kak. Semoga kesehatan Anda selalu terjaga. Jangan ragu untuk chat lagi kalau ada keluhan 💚"
+        return "Sama-sama Kak. Semoga penjelasannya membantu. Jangan ragu untuk tanya lagi ya 💚"
+
+    # For order flow - confirm order handling
+    elif active_flow in {'order', 'post_order', 'shipping'}:
+        if is_bye:
+            return "Siap Kak. Pesanan Anda segera kami proses. Terima kasih sudah berbeli!"
+        return "Siap Kak. Pesanan Anda segera kami proses. Terima kasih 😊"
+
+    # For product/inquiry flows - offer more help
+    elif active_flow in {'product', 'triage'}:
+        if is_bye:
+            return "Siap Kak. Kalau nanti butuh bantuan lagi, tinggal chat CS Syifa ya 👋"
+        return "Sama-sama Kak. Ada lagi yang bisa dibantu? Tinggal chat aja ya 😊"
+
+    # Default/generic response
+    if is_bye:
         return "Siap Kak. Kalau nanti butuh bantuan lagi, tinggal chat CS Syifa ya."
     return "Sama-sama Kak. Kalau nanti butuh bantuan lagi, tinggal chat CS Syifa ya."
 
-def conversation_wrap_up_reply(raw_text):
+def conversation_wrap_up_reply(raw_text, profile=None, history=None):
     if is_clear_closing(raw_text):
-        return closing_thank_you_reply(raw_text)
+        return closing_thank_you_reply(raw_text, profile=profile, history=history)
     return "Siap Kak. Kalau nanti mau lanjut, tinggal kabari CS Syifa ya."

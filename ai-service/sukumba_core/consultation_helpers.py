@@ -52,7 +52,7 @@ _MALE_VITALITY_RE = (
 )
 _PAIN_RE = (
     r'\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|sendi|otot|lutut|'
-    r'pinggang|punggung|bahu|kaki|betis|paha|telapak\s+kaki|badan|kesemutan|kebas|baal)\b'
+    r'pinggang|punggung|bahu|kaki|betis|paha|telapak\s+kaki|badan|kesemutan|kebas|baal|saraf\s+(?:ke)?jepit|saraf\s+terjepit)\b'
 )
 _NEGATED_MALE_VITALITY_RE = (
     r'\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+'
@@ -71,6 +71,8 @@ def has_negated_male_vitality(text):
 def consultation_complaint_family(text):
     """Return the consultation family explicitly mentioned in customer text."""
     lower = html.unescape(str(text or '')).lower()
+    if re.search(r'\bsaraf\s+(?:ke)?jepit\b|\bsaraf\s+terjepit\b', lower):
+        return 'pain'
     has_pain = bool(re.search(_PAIN_RE, lower))
     has_vitality = bool(re.search(_MALE_VITALITY_RE, lower))
     if has_pain and has_negated_male_vitality(lower):
@@ -194,7 +196,7 @@ def starts_new_complaint_without_duration(raw_text, profile=None):
         )
 
     has_explicit_pain_complaint = bool(re.search(
-        r'\b(pegal|pegel|pagel|linu|ngilu|kaku|kemeng|encok|remuk|kram|sendi|otot)\b|\bnyeri\b(?!\s+tajam)|\bsakit\b(?!\s+tajam)',
+        r'\b(pegal|pegel|pagel|linu|ngilu|kaku|kemeng|encok|remuk|kram|sendi|otot|saraf\s+(?:ke)?jepit|saraf\s+terjepit)\b|\bnyeri\b(?!\s+tajam)|\bsakit\b(?!\s+tajam)',
         raw_lower,
     ))
     has_detail_answer_only = bool(

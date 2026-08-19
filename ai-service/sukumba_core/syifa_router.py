@@ -490,6 +490,10 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
         r'\b(?:sendi|otot|pegal|pegel|linu|nyeri|sakit|lutut|kaki|pinggang|punggung|bahu)\b.{0,60}\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b',
         lower,
     ))
+    explicit_nerve_pain = bool(re.search(
+        r'\bsaraf\s+(?:ke)?jepit\b|\bsaraf\s+terjepit\b',
+        lower,
+    ))
 
     if (
         re.search(
@@ -499,6 +503,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
         lower
         )
         and not negated_male_vitality
+        and not explicit_nerve_pain
         and not re.search(r'\b\d{1,2}\s*(tahun|th|thn|hari|minggu|bulan)?\b', lower)
     ):
         return (
@@ -518,6 +523,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
     if (
         re.search(r'\b(vitalitas|stamina\s+(pria|hubungan|ranjang)|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng)\b', lower)
         and not negated_male_vitality
+        and not explicit_nerve_pain
         and not re.search(r'\b\d{1,2}\s*(tahun|th|thn|hari|minggu|bulan)?\b', lower)
     ):
         return (
@@ -539,7 +545,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
         lower
     ))
     pain_or_location_signal = bool(re.search(
-        r'\b(nyeri|sendi|otot|pegal|linu|ngilu|kaku|kram|keram|ketarik|tertarik|kesemutan|kebas|bengkak|tulang|badan\s+sakit|'
+        r'\b(nyeri|sendi|otot|pegal|linu|ngilu|kaku|kram|keram|ketarik|tertarik|kesemutan|kebas|saraf\s+(?:ke)?jepit|saraf\s+terjepit|bengkak|tulang|badan\s+sakit|'
         r'kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki)\b|'
         r'\b(?:bagian|di\s*bagian|dibagian)\s+(?:kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki)\b',
         lower
