@@ -60,6 +60,7 @@ let connectStartedAt = null;
 let lastDisconnectDetail = '';
 let lastReconnectReason = '';
 let lastReconnectDelayMs = 0;
+let lastStaleConnectionEventLogAt = 0;
 const reconnectEvents = [];
 const {
   inboundBurstBuffers,
@@ -1572,6 +1573,16 @@ async function processDebouncedBatch({ debounceBatch }) {
         log('ERROR', `Gagal reset context di DB: ${e.message}`);
       }
     }
+
+    if (orderSessions[from]) {
+      const session = orderSessions[from];
+      const lastActivity = session.lastActivity || session.startedAt || 0;
+      if (Date.now() - lastActivity > 2 * 60 * 60 * 1000) { // 2 hours timeout
+        removeOrderSession(from);
+        log('INFO', `Order session cleared for timeout context ${senderNumber}`);
+      }
+    }
+
     const preReplyContextAnalysis = buildPreReplyContextAnalysis({
       combinedText,
       batchMessages,
@@ -1582,10 +1593,11 @@ async function processDebouncedBatch({ debounceBatch }) {
     log('INFO', `Context analysis before reply ${senderNumber}: intent=${preReplyContextAnalysis.likely_intent} signals=${(preReplyContextAnalysis.signals || []).join(',')} history=${preReplyContextAnalysis.history_count}`);
 
     const directConsultationStart = isDirectConsultationStartRequest(combinedText);
-    if (orderSessions[from] && (directConsultationStart || isGeneralQuestionStart(combinedText) || hasConsultationOnlySignal(combinedText) || (hasProductInfoQuestionSignal(combinedText) && !hasOrderDataSignal(combinedText)))) {
+    const greetingOnly = isGreetingOnlyStart(combinedText);
+    if (orderSessions[from] && (directConsultationStart || greetingOnly || isGeneralQuestionStart(combinedText) || hasConsultationOnlySignal(combinedText) || (hasProductInfoQuestionSignal(combinedText) && !hasOrderDataSignal(combinedText)))) {
       const sessionStep = String(orderSessions[from]?.step || '');
       if (directConsultationStart || sessionStep === 'form_partial' || sessionStep === 'name' || sessionStep === 'phone' || sessionStep === 'address') {
-        const reason = isGeneralQuestionStart(combinedText) ? 'general_question' : (hasProductInfoQuestionSignal(combinedText) && !hasOrderDataSignal(combinedText) ? 'product_info' : 'consultation');
+        const reason = greetingOnly ? 'greeting' : (isGeneralQuestionStart(combinedText) ? 'general_question' : (hasProductInfoQuestionSignal(combinedText) && !hasOrderDataSignal(combinedText) ? 'product_info' : 'consultation'));
         removeOrderSession(from);
         log('INFO', `Order session cleared for ${reason} context ${senderNumber}: ${sessionStep || '-'} -> ${reason}`);
       }
@@ -2330,6 +2342,9 @@ async function processDebouncedBatch({ debounceBatch }) {
 // ------------------------------------------------------------------
 async function connectToWhatsApp() {
   const generation = ++connectionGeneration;
+  if (sock) {
+    stopCurrentSocket();
+  }
   clearConnectionTimers();
   lastQR = null;
   isReady = false;
@@ -2521,7 +2536,11 @@ async function connectToWhatsApp() {
 
   currentSock.ev.on('connection.update', async (update) => {
     if (generation !== connectionGeneration || sock !== currentSock) {
-      log('INFO', 'Ignoring stale WA connection event');
+      const now = Date.now();
+      if (now - lastStaleConnectionEventLogAt >= 30000) {
+        lastStaleConnectionEventLogAt = now;
+        log('INFO', 'Ignoring stale WA connection event; old socket event discarded');
+      }
       return;
     }
     const { connection, lastDisconnect, qr } = update;
