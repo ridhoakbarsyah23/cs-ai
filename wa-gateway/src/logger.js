@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const LOG_FILE = path.join(__dirname, 'wa-gateway.log');
+const LOG_FILE = process.env.WA_GATEWAY_LOG_FILE || path.join(__dirname, "..", "wa-gateway.log");
 
 function log(level, message) {
   const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);

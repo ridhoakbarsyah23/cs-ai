@@ -11,10 +11,10 @@ const intentDetection = require('./intentDetection');
 const { hasMaleHealthContext, isExplicitOrderRequest, isShortProductRequest, isProductPackagingQuestion, isShippingEstimateQuestion, isShippingCourierQuestion, localBenefitReply, localCompositionReply, localHalalReply, localBpomReply, isSideEffectQuestion, localSideEffectReply, localPriceReply, isPackageRecommendationRequest, localPainAreaFromContext, localPainTimingHint, localPainPackageRecommendation, localPackageRecommendationReply, localContextualPriceReply, localPainQualityFromText, localPainLocationsFromText, localFormatList, localPainDurationFromText, isConsultOnlyRequest, consultationResetProfileUpdates, localPainTimingFromText, localPainContextFromHistory, localPainRedFlagState, localPainRecommendation, localNegativePainRecommendation, localPainConsultationReply, localDigestiveRedFlagState, localDigestiveDetailLabel, localDigestiveTriggerLabel, localDigestiveRedFlagQuestion, localIndonesianNumberValue, localDurationValueFromText, localDigestiveFollowupReply, localAgeValueFromText, localVitalityContextFromHistory, localRecentVitalityAgeFromHistory, localVitalityFollowupReply, localConsultationReply, localAgeEligibilityReply, isAgeEligibilityQuestion, isHealthSafetyQuestion, localHealthSafetyReply, localDosageReply, localConsumptionReply, isConsumptionQuestion, localCourierReply, localShippingEstimateReply, isShippingCostQuestion, inferProvinceFromShippingText, parseShippingLocationForQuote, localShippingCostReply, compactShippingDestination, shippingQuoteReplyText, formatRupiahLabel, localShippingQuoteReply, extractOrderReference, hasRecentComplaintContext, localOperationalComplaintFollowupReply, isOperationalComplaint, localOperationalComplaintReply, hasConsultationTopicSignal, localConsultationTopicReply, localMultiTopicReply, localMultiTopicReplyWithFaqs, isTestimonialRequest, isProductPhotoRequest, productPhotoReply, selectProductPhotoMedia, productPackagingReply, isVideoUrl, mediaUrl, sendCatalogMedia, isShortPurchaseRequest, isOrderStartTemplateRequest, lastAssistantHasProductContext, hasPostOrderContext, hasLocalTemplateSignal, localTemplateReply, isOrderSessionSideQuestion, localOrderFormReply, localPackageOrderPrefill, localPackageOrderReply, localTransferInfoReply, localTransferFollowupReply, localPaymentQuestionReply, promoGreetingOpening, localGreetingReply, localSafeFallbackReply, isOfferAcceptance, hasMaleHealthConsultationContext, shouldStartOrderFlow, detectByKeyword, detectByAI, detectIntent, markIncomingMessageRead, previewForContext, buildPreReplyContextAnalysis, formatPreReplyContextAnalysis } = intentDetection;
 
 // ------------------------------------------------------------------
-async function handleClosingan(from, text, senderNumber) {
+async function handleClosingan(sock, from, text, senderNumber) {
   const cleanText = text.replace(/#closingan/gi, '').trim();
   if (!cleanText) {
-    await sock.sendMessage(from, { text: 'âŒ Teks closingan kosong.' });
+    await sock.sendMessage(from, { text: "Teks closingan kosong." });
     return;
   }
   log('INFO', `Closingan dari ${senderNumber}`);
@@ -35,12 +35,12 @@ async function handleClosingan(from, text, senderNumber) {
     const val = d.nilai_cod ? `COD: Rp ${d.nilai_cod}` : `TRF: Rp ${d.harga_non_cod || '?'}`;
 
     await sock.sendMessage(from, {
-      text: `âœ… *Closingan #${closingId} tersimpan!*\n\nðŸ‘¤ ${d.nama || '?'}\nðŸ“± ${d.telepon || '?'}\nðŸ“ ${(d.alamat || '?').substring(0, 50)}...\nðŸ“¦ ${d.produk || '?'} Ã— ${d.qty || 1}\nðŸ’° ${val}\n\n_Cek di Admin Panel â†’ tab Closings_`
+      text: `*Closingan #${closingId} tersimpan!*\n\nNama: ${d.nama || "?"}\nTelepon: ${d.telepon || "?"}\nAlamat: ${(d.alamat || "?").substring(0, 50)}...\nProduk: ${d.produk || "?"} x ${d.qty || 1}\nPembayaran: ${val}\n\n_Cek di Admin Panel -> tab Closings_`
     });
     log('INFO', `Closingan #${closingId} saved`);
   } catch (e) {
     log('ERROR', `Closingan error: ${e.message}`);
-    await sock.sendMessage(from, { text: `âŒ Gagal parse closingan: ${e.message}` });
+    await sock.sendMessage(from, { text: `Gagal parse closingan: ${e.message}` });
   }
 }
 

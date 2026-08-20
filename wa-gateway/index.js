@@ -1342,7 +1342,7 @@ function latestHistoryTimestampMs(history = []) {
 
 function consultationTopicSignal(text) {
   const lower = String(text || '').toLowerCase();
-  if (/\b(pegal|linu|ngilu|nyeri|sakit|kaku|kram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak|kesemutan|kebas)\b/i.test(lower)) return 'pain';
+  if (/\b(pegal|linu|ngilu|nyeri|sakit|kaku|kram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak|kesemutan|kebas)\b|\b(saraf|syaraf)\s+(kejepit|terjepit|kepencet|ketekan|tertekan|ketarik|tertarik|bermasalah|nyeri|sakit)\b|\b(kejepit|terjepit|kepencet|ketekan)\s+(saraf|syaraf)\b|\bhnp\b|\biskias\b|\bsciatica\b/i.test(lower)) return 'pain';
   if (/\b(burung|mr\s*p|alat\s+vital|ereksi|kurang\s+keras|loyo|letoy|vitalitas|gairah|libido|cepat\s+keluar|cepet\s+keluar|ejakulasi|stamina\s+(pria|hubungan|ranjang))\b/i.test(lower)) return 'vitality';
   if (/\b(stamina|capek|cape|lelah|lemes|kurang\s+tenaga|mudah\s+drop|drop|badan\s+kurang\s+fit|tenaga\s+menurun)\b/i.test(lower)) return 'stamina';
   if (/\b(konsultasi|konsul|keluhan)\b/i.test(lower)) return 'consultation';
@@ -2512,7 +2512,7 @@ async function connectToWhatsApp() {
 
     // CEK #closingan
     if (text.toLowerCase().includes('#closingan')) {
-      await handleClosingan(from, text, senderNumber);
+      await handleClosingan(currentSock, from, text, senderNumber);
       return;
     }
 
@@ -2731,21 +2731,7 @@ app.get('/health', (req, res) => res.json({
   status: 'ok',
   version: 'v2.6-save-creds-scope-fix',
   waStatus,
-  waStatusDetail,
-  isReady,
-  hasQR: lastQR !== null,
-  reconnecting: !!reconnectTimer,
-  pendingReplyQueue: pendingReplyQueue.length,
-  pendingInbound: pendingInboundSummary(),
-  retryInMs: reconnectDueAt ? Math.max(0, reconnectDueAt - Date.now()) : 0,
-  lastDisconnectCode,
-  lastDisconnectDetail,
-  connectStartedAt,
-  reconnectBackoffAttempt,
-  lastReconnectReason,
-  lastReconnectDelayMs,
-  reconnectSummary: reconnectSummary(),
-  connectedUser
+  isReady
 }));
 
 // ------------------------------------------------------------------

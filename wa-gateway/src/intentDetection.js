@@ -13,6 +13,13 @@ const ORDER_KEYWORDS = ['mau beli', 'mau pesan', 'mau pesen', 'mau order', 'ingi
 const ORDER_STATUS_KEYWORDS = ['nomor resi', 'resi', 'status pesanan', 'pesanan saya', 'order saya', 'cek pesanan', 'sudah pesan', 'udah pesan', 'tracking'];
 const CANCEL_KEYWORDS = ['gak jadi', 'ga jadi', 'tidak jadi', 'batalkan', 'cancel'];
 const MALE_HEALTH_KEYWORDS = ['burung', 'mr p', 'alat vital', 'ereksi', 'kurang keras', 'gak keras', 'ga keras', 'tidak keras', 'loyo', 'letoy', 'stamina pria', 'stamina ranjang', 'vitalitas', 'gairah', 'libido', 'cepat keluar', 'cepet keluar', 'ejakulasi', 'tahan lama', 'hubungan suami istri', 'hubungan intim', 'ranjang'];
+const NEURO_PAIN_RE = /\b(saraf|syaraf)\s+(kejepit|terjepit|kepencet|ketekan|tertekan|ketarik|tertarik|bermasalah|nyeri|sakit)\b|\b(kejepit|terjepit|kepencet|ketekan)\s+(saraf|syaraf)\b|\bhnp\b|\biskias\b|\bsciatica\b/i;
+const PAIN_SIGNAL_RE = /\b(pegal|pegel|pagel|linu|ngilu|remuk|nyeri|sakit|kaku|kemeng|encok|cekot|cenut|nyut|kram|keram|ketarik|sendi|otot|lutut|dengkul|pinggang|pinggul|punggung|bahu|pundak|leher|kaki|betis|paha|telapak|kesemutan|kesmutan|kebas|baal)\b/i;
+
+function hasPainConsultationSignal(text) {
+  const value = String(text || '');
+  return PAIN_SIGNAL_RE.test(value) || NEURO_PAIN_RE.test(value);
+}
 
 function hasMaleHealthContext(text) {
   const lower = text.toLowerCase();
@@ -241,6 +248,7 @@ function localPainLocationsFromText(text) {
     ['paha', /\bpaha\b/i],
     ['bahu', /\b(bahu|pundak)\b/i],
     ['leher', /\bleher\b/i],
+    ['saraf', /\b(saraf|syaraf)\s+(kejepit|terjepit|kepencet|ketekan|tertekan|ketarik|tertarik|bermasalah|nyeri|sakit)\b|\b(kejepit|terjepit|kepencet|ketekan)\s+(saraf|syaraf)\b|\bhnp\b|\biskias\b|\bsciatica\b/i],
     ['tangan', /\b(tangan|lengan|pergelangan\s+tangan)\b/i],
     ['sendi', /\b(sendi|persendian|ruas)\b/i],
     ['otot', /\botot\b/i],
@@ -332,7 +340,8 @@ function localPainContextFromHistory(history = [], profile = {}) {
   const recentText = `${recentUserText} ${recentAssistantText}`;
   const profileText = [profile?.summary, profile?.complaint, profile?.complaint_detail, profile?.consultation_topic, profile?.consultation_goal].filter(Boolean).join(' ').toLowerCase();
   const customerText = `${recentUserText} ${profileText}`;
-  const painSignalContext = /\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kram|keram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak|kesemutan|kebas)\b|paling\s+terasa\s+di\s+bagian|bagian\s+mana.{0,80}(pegal|linu|nyeri|sakit|sendi|otot)|saat\s+keluhannya\s+muncul/i.test(`${recentText} ${profileText}`);
+  const painSignalContext = hasPainConsultationSignal(`${recentText} ${profileText}`)
+    || /paling\s+terasa\s+di\s+bagian|bagian\s+mana.{0,80}(pegal|linu|nyeri|sakit|sendi|otot)|saat\s+keluhannya\s+muncul/i.test(`${recentText} ${profileText}`);
   return {
     text: customerText,
     active: painSignalContext,
@@ -382,7 +391,7 @@ function localNegativePainRecommendation(text, focus, timing, duration) {
 function localPainConsultationReply(text, history = [], profile = {}) {
   const lower = String(text || '').toLowerCase().trim();
   const context = localPainContextFromHistory(history, profile);
-  const hasPainSignal = /\b(pegal|pegel|pagel|linu|ngilu|remuk|nyeri|sakit|kaku|kemeng|encok|remuk|cekot|cenut|nyut|kram|keram|ketarik|sendi|otot|lutut|dengkul|pinggang|pinggul|punggung|bahu|pundak|leher|kaki|betis|paha|telapak|kesemutan|kesmutan|kebas|baal)\b/i.test(lower);
+  const hasPainSignal = hasPainConsultationSignal(lower);
   const hasConsultOnly = isConsultOnlyRequest(lower) && !localPainDurationFromText(lower) && !localPainTimingFromText(lower) && !localPainLocationsFromText(lower).length;
   if (hasConsultOnly) return '';
   const rawQuality = localPainQualityFromText(lower);
@@ -393,7 +402,7 @@ function localPainConsultationReply(text, history = [], profile = {}) {
   const rawDuration = localPainDurationFromText(lower);
   const profileDigestiveText = [profile?.complaint, profile?.complaint_detail, profile?.summary].filter(Boolean).join(' ').toLowerCase();
   const previousIsDigestive = /\b(maag|asam\s+lambung|gerd|lambung|ulu\s+hati)\b/i.test(profileDigestiveText);
-  const rawIsNewPainComplaint = hasPainSignal && /\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|sendi|otot|badan|lutut|kaki|pinggang|punggung|bahu|betis|paha|telapak)\b/i.test(lower);
+  const rawIsNewPainComplaint = hasPainSignal && hasPainConsultationSignal(lower);
   const duration = rawDuration || (rawIsNewPainComplaint && previousIsDigestive ? '' : context.duration);
   const rawTiming = localPainTimingFromText(lower);
   const timing = rawTiming || (rawIsNewPainComplaint && previousIsDigestive ? '' : context.timing);
@@ -643,6 +652,7 @@ function localRecentVitalityAgeFromHistory(history = []) {
 function localVitalityFollowupReply(text, history = [], profile = {}) {
   const lower = String(text || '').toLowerCase().trim();
   if (isGreetingOnlyStart(lower) || isGeneralQuestionStart(lower)) return '';
+  if (hasPainConsultationSignal(lower)) return '';
   if (!localVitalityContextFromHistory(history, profile)) return '';
   if (/\b(maag|asam\s+lambung|gerd|lambung|ulu\s+hati|pegal|pegel|linu|ngilu|nyeri|sakit|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|kesemutan|kebas|resi|pengiriman|kirim|paket|harga|pesan|beli|order|isi|komposisi)\b/i.test(lower)) return '';
 
@@ -691,9 +701,10 @@ function localConsultationReply(text, history = [], profile = {}) {
   const context = `${lower} ${historyText} ${profileText}`;
   const previousContext = `${historyText} ${profileText}`;
   const vitalityContext = localVitalityContextFromHistory(history, profile);
-  const hasPain = /\b(pegal|pegel|pagel|linu|ngilu|remuk|nyeri|sakit|kaku|kemeng|encok|remuk|cekot|cenut|nyut|kram|keram|ketarik|sendi|otot|lutut|dengkul|pinggang|pinggul|punggung|bahu|pundak|leher|kaki|betis|paha|telapak|kesemutan|kesmutan|kebas|baal)\b/i.test(lower);
+  const hasPain = hasPainConsultationSignal(lower);
+  const painContext = hasPainConsultationSignal(previousContext) || localPainContextFromHistory(history, profile).active;
   const negatedVitality = /\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:ke\s+)?(?:arah\s+)?(?:masalah\s+)?(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b|\b(?:sendi|otot|pegal|pegel|linu|nyeri|sakit|lutut|kaki|pinggang|punggung|bahu)\b.{0,60}\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b/i.test(lower);
-  const vitalityFollowup = (!hasPain && !negatedVitality) ? localVitalityFollowupReply(text, history, profile) : '';
+  const vitalityFollowup = (!hasPain && !painContext && !negatedVitality) ? localVitalityFollowupReply(text, history, profile) : '';
   if (vitalityFollowup) return vitalityFollowup;
   const hasMaleVitality = !negatedVitality && /\b(burung|mr\s*p|alat\s+vital|ereksi|kurang\s+keras|gak\s+keras|ga\s+keras|tidak\s+keras|loyo|letoy|vitalitas|gairah|libido|cepat\s+keluar|cepet\s+keluar|ejakulasi|stamina\s+(pria|hubungan|ranjang))\b/i.test(lower);
   const hasGeneralStamina = /\b(stamina|capek|cape|lelah|lemes|kurang\s+tenaga|mudah\s+drop|drop|badan\s+kurang\s+fit|tenaga\s+menurun)\b/i.test(lower) && !hasMaleVitality;
@@ -713,14 +724,14 @@ function localConsultationReply(text, history = [], profile = {}) {
     return 'Boleh banget Kak. Ceritain aja pelan-pelan, lagi ada keluhan apa atau mau dibantu soal apa? Nanti saya arahin dari kondisinya dulu.';
   }
 
-  const hasConsultSignal = /\b(konsultasi|konsul|consult|consul|keluhan|stamina|capek|cape|lelah|lemes|kurang\s+tenaga|mudah\s+drop|drop|maag|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|begah|perut\s+begah|mual|pegal|pegel|pagel|linu|ngilu|remuk|nyeri|sakit|kemeng|encok|kaku|kram|keram|ketarik|cekot|cenut|nyut|sendi|otot|lutut|dengkul|pinggang|pinggul|punggung|bahu|pundak|leher|kaki|betis|paha|telapak|kesemutan|kesmutan|kebas|baal|burung|ereksi|loyo|vitalitas|cepat\s+keluar|ejakulasi)\b/i.test(context);
+  const hasConsultSignal = hasPainConsultationSignal(context) || /\b(konsultasi|konsul|consult|consul|keluhan|stamina|capek|cape|lelah|lemes|kurang\s+tenaga|mudah\s+drop|drop|maag|asam\s+lambung|gerd|lambung|ulu\s+hati|perut\s+kembung|begah|perut\s+begah|mual|burung|ereksi|loyo|vitalitas|cepat\s+keluar|ejakulasi)\b/i.test(context);
   if (!hasConsultSignal) return '';
 
   const painFlowReply = localPainConsultationReply(text, history, profile);
   if (painFlowReply) return painFlowReply;
 
   const durationText = localDurationValueFromText(lower);
-  const contextPain = /\b(pegal|linu|ngilu|nyeri|sakit|kaku|kram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak|kesemutan|kebas)\b/i.test(context);
+  const contextPain = hasPainConsultationSignal(context);
   if (!hasPain && durationText && contextPain && !vitalityContext) {
     const locationMatches = context.match(/\b(telapak kaki|kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak|sendi|otot|leher|badan)\b/gi) || [];
     const uniqueLocations = [...new Set(locationMatches.map(item => item.toLowerCase()).filter(item => item !== 'badan'))].slice(0, 2);
@@ -730,7 +741,7 @@ function localConsultationReply(text, history = [], profile = {}) {
     return `${quality} di ${locationText} sudah sekitar ${durationText} ya. Biasanya lebih terasa setelah aktivitas, saat bangun tidur, atau saat digerakkan Kak?`;
   }
   if (hasPain) {
-    const previousPainContext = /\b(pegal|linu|ngilu|nyeri|sakit|kaku|kram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak)\b/i.test(previousContext)
+    const previousPainContext = hasPainConsultationSignal(previousContext)
       || (profile && profile.active_flow === "consultation" && ["pain_detail", "age_duration", "consultation_context"].includes(profile.pending_slot));
     const tinglingSignal = /\b(kesemutan|kebas|baal|mati\s+rasa)\b/i.test(lower);
     const noTingling = /\b(tidak|tdk|gak|ga|nggak|ngga|enggak|tak)\s+(ada\s+)?(kesemutan|kebas|baal|mati\s+rasa)\b|\b(kesemutan|kebas|baal)\s+(tidak|tdk|gak|ga|nggak|ngga)\b/i.test(lower);
@@ -842,11 +853,11 @@ function localHealthSafetyReply(text) {
 }
 
 function localDosageReply() {
-  return 'Berikut untuk aturan minum SUKUMBA ya Kak.\n\nPemulihan: 2 x 2 sendok makan per hari, sesudah makan.\n\nPenjagaan: 1 x 2 sendok makan per hari.\n\nJika sedang minum obat dokter, beri jeda 1-2 jam ya Kak.';
+  return 'Aturan minum Sukumba ya Kak: 1. Pemulihan: 2 x 2 sendok makan per hari, sesudah makan. 2. Penjagaan: 1 x 2 sendok makan per hari. 3. Jika sedang minum obat dokter, beri jeda 1-2 jam ya Kak.';
 }
 
 function localConsumptionReply() {
-  return "- Larutkan sekitar 2–3 sendok makan ke dalam 150–200 ml air hangat.\n- Aduk hingga rata.\n- Minum 1–2 kali sehari, pagi dan malam hari.\n- Hindari menggunakan air yang terlalu panas agar kandungan nutrisinya tetap terjaga.";
+  return 'Cara konsumsi Sukumba ya Kak: 1. Larutkan sekitar 2-3 sendok makan ke dalam 150-200 ml air hangat. 2. Aduk hingga rata. 3. Minum 1-2 kali sehari, pagi dan malam hari. 4. Hindari air yang terlalu panas agar kandungan nutrisinya tetap terjaga.';
 }
 
 function isConsumptionQuestion(text) {
@@ -881,8 +892,58 @@ function inferProvinceFromShippingText(text) {
   return inferIndonesianProvince(String(text || '').split(/[,;\n]/).map(part => part.trim()).filter(Boolean).pop() || '');
 }
 
-function parseShippingLocationForQuote(text) {
+
+
+function normalizeShippingLocationAliases(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/[.,;:!?]+/g, " ")
+    .replace(/\b(?:pwt|purwokerto)\s+(timur|barat|utara|selatan)\b/g, "purwokerto $1")
+    .replace(/\bpwt\b/g, "purwokerto")
+    .replace(/\bjateng\b/g, "jawa tengah")
+    .replace(/\bjabar\b/g, "jawa barat")
+    .replace(/\bjatim\b/g, "jawa timur")
+    .replace(/\bdiy\b|\bjogja\b/g, "di yogyakarta")
+    .replace(/\b(?:kecamatan|kec\.?|kabupaten|kab\.?|kota|provinsi|prov\.?)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseNaturalShippingLocation(raw, options = {}) {
+  const normalized = normalizeShippingLocationAliases(raw);
+  if (!normalized) return null;
+  const province = inferProvinceFromShippingText(normalized);
+  if (!province) return null;
+
+  let compact = normalized
+    .replace(/\b(dki\s+jakarta|jakarta|jawa\s+tengah|jawa\s+barat|jawa\s+timur|di\s+yogyakarta|yogyakarta|banten|bali)\b/ig, " ")
+    .replace(/\b(?:cek\s+ongkir|ongkir(?:nya)?|ongkos\s+kirim|biaya\s+kirim|tarif\s+kirim|kalau|ke|tujuan|alamat|kirim\s+ke|berapa|nya)\b/ig, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!compact) return null;
+
+  let district = "";
+  let city = "";
+  const purwokertoMatch = compact.match(/\bpurwokerto\s+(timur|barat|utara|selatan)\b\s*(.*)$/i);
+  if (purwokertoMatch) {
+    district = titleCaseFlexibleOrder(`Purwokerto ${purwokertoMatch[1]}`);
+    city = titleCaseFlexibleOrder((purwokertoMatch[2] || "").trim());
+  }
+
+  const tokens = compact.split(/\s+/).filter(Boolean);
+  if (!district && tokens.length >= 2) {
+    city = titleCaseFlexibleOrder(tokens.slice(-1).join(" "));
+    district = titleCaseFlexibleOrder(tokens.slice(0, -1).join(" "));
+  }
+  if (!district || !city) return null;
+  if (!options.allowPlainLocation && !isShippingCostQuestion(raw)) return null;
+  return { district, city, province };
+}
+
+function parseShippingLocationForQuote(text, options = {}) {
   let raw = String(text || '').trim();
+  const naturalLocation = parseNaturalShippingLocation(raw, options);
+  if (naturalLocation) return naturalLocation;
   if (!isShippingCostQuestion(raw)) return null;
   raw = raw
     .replace(/\b(?:berapa\s+)?(?:cek\s+ongkir|ongkir(?:nya)?|ongkos\s+kirim|biaya\s+kirim|tarif\s+kirim)(?:\s+berapa)?\b/ig, ' ')
@@ -958,7 +1019,8 @@ function formatRupiahLabel(value) {
 }
 
 async function localShippingQuoteReply(text) {
-  return '';
+  const location = parseShippingLocationForQuote(text, { allowPlainLocation: true });
+  if (!location) return '';
   try {
     const quote = await calculateConfirmedOrderTotal({
       district: location.district,
@@ -1030,7 +1092,7 @@ function localOperationalComplaintReply(text) {
 }
 
 function hasConsultationTopicSignal(text) {
-  return /\b(konsultasi|konsul|consult|consul|keluhan|sakit|pegal|linu|ngilu|nyeri|kaku|kram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak|kesemutan|kebas|stamina|capek|cape|lelah|lemes|kurang\s+tenaga|mudah\s+drop|drop|burung|ereksi|loyo|vitalitas|cepat\s+keluar|ejakulasi)\b/i.test(String(text || ''));
+  return hasPainConsultationSignal(text) || /\b(konsultasi|konsul|consult|consul|keluhan|stamina|capek|cape|lelah|lemes|kurang\s+tenaga|mudah\s+drop|drop|burung|ereksi|loyo|vitalitas|cepat\s+keluar|ejakulasi)\b/i.test(String(text || ""));
 }
 
 function localConsultationTopicReply(text, history = [], profile = {}) {
@@ -1595,6 +1657,7 @@ function formatPreReplyContextAnalysis(analysis) {
 // ------------------------------------------------------------------
 
 module.exports = {
+  hasPainConsultationSignal,
   hasMaleHealthContext,
   isExplicitOrderRequest,
   isShortProductRequest,
