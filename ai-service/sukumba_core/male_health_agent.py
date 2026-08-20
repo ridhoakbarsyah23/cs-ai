@@ -34,9 +34,7 @@ def reply(msg, history, cfg, profile=None, knowledge_context='', deps=None):
     lower = html.unescape(str(msg or '')).lower().strip()
     profile = deps.normalize_profile(profile)
 
-    deterministic_reply = deps.deterministic_consult_reply(msg, history, profile)
-    if deterministic_reply:
-        return deterministic_reply
+
 
     bp = deps.extract_blood_pressure(msg)
     if bp:
@@ -48,23 +46,7 @@ def reply(msg, history, cfg, profile=None, knowledge_context='', deps=None):
             "Nanti saya arahin dari kondisinya dulu."
         )
 
-    if re.search(r'\b(mual|pusing|sakit\s+kepala)\b', lower):
-        return (
-            "Saya pahami Kak. Kalau mual dan pusing sering muncul, apalagi ada riwayat tensi atau sering begadang, "
-            "lebih aman cek tekanan darah dan pola makannya dulu. Biasanya keluhan muncul kapan, dan tensi terakhir berapa?"
-        )
-
-    if re.search(r'\b(begadang|kurang\s+tidur|susah\s+tidur)\b', lower) and deps.has_consultation_context(history, profile):
-        return (
-            "Baik Kak, sering begadang bisa ikut memengaruhi stamina dan vitalitas. "
-            "Pola tidur Kakak biasanya berapa jam, merokok atau tidak, dan akhir-akhir ini banyak stres?"
-        )
-
-    if re.search(r'\b(begadang|kurang\s+tidur|susah\s+tidur)\b', lower):
-        return (
-            "Begadang memang bisa bikin badan drop, pusing, dan gampang tidak enak badan, Kak. "
-            "Untuk sekarang fokusnya mual/pusing dulu ya, sambil pelan-pelan perbaiki tidur dan makan teratur."
-        )
+    # Hardcoded regexes for mual, pusing, begadang removed to allow LLM to handle nuanced context natively.
 
     has_known_complaint = (
         bool(profile.get('complaint') or profile.get('complaint_detail'))
@@ -88,6 +70,9 @@ def reply(msg, history, cfg, profile=None, knowledge_context='', deps=None):
             "\nCustomer menyebut red flag. Sarankan cek dokter/tenaga medis "
             "dan tawarkan sambungkan ke CS manusia."
         )
+
+    existing_summary = profile.get('summary', '') if isinstance(profile, dict) else ''
+    summary_note = f"\nRingkasan Percakapan Sebelumnya (History Jangka Panjang):\n{existing_summary}\n" if existing_summary else ""
 
     system = f"""{deps.tone_guide}
 {deps.contextual_reply_guide}
@@ -120,12 +105,16 @@ Aturan klaim:
 - Jika customer siap order, jangan kumpulkan semua data sekaligus. Order flow terstruktur akan meminta data satu per satu.
 - Untuk promo seperti gratis ongkir, free konsultasi, dan bonus produk lain, sampaikan bahwa CS manusia bisa bantu cek detail promo aktif.
 
+Penanganan Khusus (Konteks Random & Keluhan Umum):
+- Jika user menanyakan hal di luar topik (misal: politik, puisi, hal random), tolak dengan sangat halus, ingatkan bahwa Anda CS Kesehatan, lalu arahkan kembali fokus ke konsultasi atau produk.
+- Jika user menyebut keluhan seperti begadang, mual, atau pusing, ingatkan dampaknya pada stamina dan arahkan pelan-pelan ke perbaikan pola hidup tanpa menjanjikan kesembuhan dari Sukumba.
+
 Red flag medis:
 - Jika ada nyeri dada, riwayat jantung berat, obat nitrat/isosorbid, sesak, pingsan, stroke, nyeri berat, atau ereksi lebih dari 4 jam, sarankan cek dokter dan tawarkan disambungkan ke CS manusia.
 
 Konteks customer yang sudah diketahui:
 {profile_context}
-
+{summary_note}
 Konteks aktif yang harus diikuti:
 {active_context or '- Belum ada konteks aktif yang cukup jelas.'}
 

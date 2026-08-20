@@ -1315,7 +1315,7 @@ def deterministic_intent(msg, history=None, profile=None):
     if consultation_history_signal(history, profile) and FOLLOWUP_DURATION_TIMING_RE.search(lower):
         return 'male_health', 94
     if has_male_health_consultation_context(history, profile) and (is_short_acknowledgement(lower) or is_followup_reaction(lower)):
-        return 'male_health', 90
+        return 'conversation', 90
     if is_product_question(lower):
         return 'product_info', 90
     if is_clear_closing(lower):
@@ -1639,7 +1639,6 @@ def consultation_flow_deps():
 
 def call_groq(messages, cfg, max_tokens=None):
     groq_cfg = dict(cfg)
-    groq_cfg['llm_api_url'] = 'https://api.groq.com/openai/v1/chat/completions'
     groq_cfg['ai_model'] = 'llama-3.1-8b-instant'
     groq_cfg['llm_api_key'] = GROQ_API_KEY or cfg.get('groq_api_key') or cfg.get('llm_api_key')
     return call_chat_completion(
@@ -1708,6 +1707,7 @@ Aturan produk:
 - Kalau customer cuma bertanya ringan, akhiri dengan pertanyaan konsultatif yang natural.
 - Jangan minta nama/HP/alamat satu per satu di Product Agent. Kalau customer sudah ingin order, kirim form order lengkap.
 - Kalau customer bertanya halal, jawab meyakinkan sesuai data: bahan pangan/herbal dan BPOM RI MD 071182004300360. Jangan mengarang nomor sertifikat halal/MUI jika tidak tersedia; tawarkan kirim foto label kemasan/izin produk yang tersedia.
+- Jika user bertanya hal 100% random di luar konteks produk (contoh: politik, coding, candaan, puisi), tolak dengan sangat halus, beri tahu bahwa Anda CS Sukumba yang fokus pada informasi produk, lalu arahkan kembali fokus ke produk.
 
 {product_info}
 
@@ -1748,11 +1748,16 @@ def conversation_agent(msg, history, cfg, profile=None, knowledge_context=''):
     profile_context = profile_to_prompt(profile)
     last_ai = last_assistant_message(history)
     product_info = get_product_info()
+    existing_summary = profile.get('summary', '') if isinstance(profile, dict) else ''
+    summary_note = f"\nRingkasan Percakapan Sebelumnya:\n{existing_summary}\n" if existing_summary else ""
+
     system = f"""{SUKUMBA_PERSONA_CONTRACT}
 {CONTEXTUAL_REPLY_GUIDE}
 Tugasmu menanggapi pesan lanjutan atau pesan ambigu dalam chat WhatsApp.
 
-Aturan:
+Aturan Penting (Strict):
+- JANGAN SEMBARANG menjawab atau berhalusinasi. Pastikan jawaban sangat relevan dengan riwayat percakapan.
+- Jika user menanyakan hal di luar topik kesehatan pria atau produk (contoh: politik, coding, candaan random, puisi), tolak dengan halus, beri tahu bahwa Anda CS Kesehatan, lalu arahkan kembali ke produk.
 - Jangan greeting ulang kecuali customer benar-benar baru mulai salam.
 - Kalau customer bereaksi seperti "oiya?", "serius?", "masa sih?", tanggapi konteks jawaban CS sebelumnya.
 - Kalau tidak jelas, tanya 1 pertanyaan ringan untuk mengarahkan: info produk atau konsultasi.
@@ -1765,6 +1770,7 @@ Data Produk & Harga Resmi:
 
 Konteks customer:
 {profile_context}
+{summary_note}
 
 Balasan CS sebelumnya:
 {last_ai[:500]}

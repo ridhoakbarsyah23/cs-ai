@@ -97,7 +97,7 @@ def route(msg, history, cfg, profile=None, knowledge_context='', deps=None):
             'test_probe_agent',
             {},
         )
-    if intent == 'conversation' and (
+    if intent == 'conversation' and not deps.has_consultation_context(history, profile) and (
         deps.is_short_acknowledgement(msg) or deps.is_followup_reaction(msg)
     ):
         return (
@@ -208,6 +208,14 @@ def route(msg, history, cfg, profile=None, knowledge_context='', deps=None):
 
     last_ai = deps.last_assistant_message(history).lower()
     if deps.is_followup_reaction(msg):
+        if deps.has_consultation_context(history, profile):
+            deps.logger.info("Followup reaction with consultation context, routing to LLM")
+            return (
+                deps.conversation_agent(msg, history, cfg, profile, knowledge_context),
+                intent,
+                'conversation_agent',
+                {},
+            )
         if 'cs sukumba' in last_ai or 'saya cs' in last_ai:
             return (
                 "Iya Kak, saya CS Sukumba. Silakan, mau tanya produk atau konsultasi dulu?",
@@ -222,6 +230,14 @@ def route(msg, history, cfg, profile=None, knowledge_context='', deps=None):
             {},
         )
     if deps.is_short_acknowledgement(msg):
+        if deps.has_consultation_context(history, profile):
+            deps.logger.info("Short acknowledgement with consultation context, routing to LLM")
+            return (
+                deps.conversation_agent(msg, history, cfg, profile, knowledge_context),
+                intent,
+                'conversation_agent',
+                {},
+            )
         return (
             "Siap Kak. Mau lanjut tanya produk Sukumba atau konsultasi dulu?",
             'conversation',
