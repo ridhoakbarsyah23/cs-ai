@@ -122,6 +122,70 @@ def profile_complaint_family(profile):
     return ''
 
 
+def _last_assistant_asked_pain(history=None):
+    last_assistant = ''
+    for item in reversed(history or []):
+        if isinstance(item, dict) and item.get('role') == 'assistant':
+            last_assistant = html.unescape(str(item.get('content', '') or '')).lower()
+            break
+    if not last_assistant:
+        return False
+    pain_terms = (
+        r'(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kram|sendi|otot|'
+        r'kaki|lutut|betis|paha|telapak|pinggang|punggung|bahu|tangan)'
+    )
+    followup_terms = (
+        r'(berapa\s+lama|sudah\s+berapa|bagian\s+mana|paling\s+terasa|'
+        r'biasanya|muncul|terasa|naik[-\s]*turun|tangga|jalan|berdiri|'
+        r'aktivitas|aktifitas|istirahat|bengkak|kesemutan|kebas|nyeri\s+tajam|'
+        r'susah\s+jalan|sulit\s+jalan)'
+    )
+    return bool(re.search(
+        pain_terms + r'.{0,240}' + followup_terms + r'|' + followup_terms + r'.{0,240}' + pain_terms,
+        last_assistant,
+    ))
+
+
+def _pain_followup_signal(text):
+    lower = html.unescape(str(text or '')).lower()
+    number_pattern = r'\d{1,2}|satu|se|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|dua\s+belas|tiga\s+belas|empat\s+belas|lima\s+belas'
+    return bool(re.search(
+        rf'\b(?:sehari|seminggu|sepekan|sebulan|setahun)\b|'
+        rf'\b(?:sudah|udah|udh|selama|dari|sekitar|sktr|kurang\s+lebih)?\s*(?:{number_pattern})\s*'
+        rf'(?:hari|minggu|mingguan|bulan|bulanan|tahun|thn|th)\b|'
+        r'\b(saat|pas|ketika|kalau|kalo|setelah|sesudah|habis|abis|aktivitas|aktifitas|'
+        r'jalan|berdiri|duduk|naik\s*turun|tangga|digerak(?:kan)?|bergerak|gerak|'
+        r'bangun\s+tidur|pagi|malam|malem|sepanjang\s+hari|seharian|hilang\s+timbul|'
+        r'kadang|bengkak|kesemutan|kebas|nyeri\s+tajam)\b',
+        lower,
+    ))
+
+
+def _pain_context_active(profile=None, history=None):
+    profile = profile if isinstance(profile, dict) else {}
+    profile_text = ' '.join([
+        str(profile.get('complaint', '') or ''),
+        str(profile.get('complaint_detail', '') or ''),
+        str(profile.get('summary', '') or ''),
+    ])
+    if consultation_complaint_family(profile_text) == 'pain':
+        return True
+    if profile.get('active_flow') == 'consultation' and (
+        profile.get('pending_slot') == 'pain_detail'
+        or profile.get('last_question_id') == 'ask_pain_detail'
+        or profile.get('consultation_stage') in {'pain_detail', 'collect_duration', 'collect_trigger', 'screen_red_flags'}
+    ):
+        return True
+    if _last_assistant_asked_pain(history):
+        return True
+    recent_user = ' '.join(
+        str(item.get('content', '') or '')
+        for item in (history or [])[-6:]
+        if isinstance(item, dict) and item.get('role') == 'user'
+    )
+    return consultation_complaint_family(recent_user) == 'pain'
+
+
 def _pain_locations(text):
     lower = html.unescape(str(text or '')).lower()
     locations = []
@@ -234,6 +298,8 @@ def _pain_timing_label(text):
         return 'setelah duduk lama'
     if re.search(r'\b(berdiri\s+lama|kelamaan\s+berdiri|habis\s+berdiri)\b', lower):
         return 'setelah berdiri lama'
+    if re.search(r'\b(naik\s*turun\s*tangga|tangga)\b', lower):
+        return 'saat naik-turun tangga'
     if re.search(r'\b(setelah|sesudah|habis|abis)\s+(aktivitas|aktifitas|kerja|jalan|berdiri|banyak\s+gerak|olahraga)|\bhabis\s+banyak\s+(gerak|jalan|berdiri|kerja)\b|\bjalan\s+jauh\b', lower):
         if re.search(r'\b(kerja|bekerja|pekerjaan)\b', lower):
             return 'setelah aktivitas kerja'
@@ -368,6 +434,8 @@ def consultation_topic_from_context(
         return 'male_vitality'
 
     profile_family = profile_complaint_family(profile)
+    if _pain_followup_signal(raw_text) and _pain_context_active(profile, history):
+        return 'general_health'
     if profile_family == 'digestive' and has_general_health_signal_fn and has_general_health_signal_fn(raw_text):
         return 'general_health'
 
@@ -660,10 +728,11 @@ def extract_state_slot_updates(raw_text, profile=None, history=None, build_conve
                 updates['last_question_id'] = 'ask_digestive_detail'
                 updates['pending_slot'] = 'digestive_detail'
             else:
-                prior = ' '.join(
-                    str(profile.get(key) or '')
-                    for key in ('complaint', 'complaint_detail', 'summary')
-                ).strip()
+                prior = (
+                    str(profile.get('complaint_detail') or '').strip()
+                    or str(profile.get('complaint') or '').strip()
+                    or str(profile.get('summary') or '').strip()
+                )
             detail = _append_unique_detail(prior, raw_text)
             updates['complaint_detail'] = detail[:300]
 
@@ -676,10 +745,11 @@ def extract_state_slot_updates(raw_text, profile=None, history=None, build_conve
             if starts_new_complaint_without_duration(raw_text, profile):
                 prior = ''
             else:
-                prior = ' '.join(
-                    str(profile.get(key) or '')
-                    for key in ('complaint', 'complaint_detail', 'summary')
-                ).strip()
+                prior = (
+                    str(profile.get('complaint_detail') or '').strip()
+                    or str(profile.get('complaint') or '').strip()
+                    or str(profile.get('summary') or '').strip()
+                )
             detail = _append_unique_detail(prior, raw_text)
             updates['complaint_detail'] = detail[:300]
 

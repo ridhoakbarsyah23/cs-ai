@@ -46,6 +46,10 @@ def reply(msg, history, cfg, profile=None, knowledge_context='', deps=None):
             "Nanti saya arahin dari kondisinya dulu."
         )
 
+    deterministic_reply = deps.deterministic_consult_reply(msg, history, profile)
+    if deterministic_reply:
+        return deterministic_reply
+
     # Hardcoded regexes for mual, pusing, begadang removed to allow LLM to handle nuanced context natively.
 
     has_known_complaint = (
@@ -106,7 +110,7 @@ Aturan klaim:
 - Untuk promo seperti gratis ongkir, free konsultasi, dan bonus produk lain, sampaikan bahwa CS manusia bisa bantu cek detail promo aktif.
 
 Penanganan Khusus (Konteks Random & Keluhan Umum):
-- Jika user menanyakan hal di luar topik (misal: politik, puisi, hal random), tolak dengan sangat halus, ingatkan bahwa Anda CS Kesehatan, lalu arahkan kembali fokus ke konsultasi atau produk.
+- Jika user menanyakan hal di luar topik (misal: politik, puisi, hal random), tolak dengan sangat halus, ingatkan bahwa dirinya CS Kesehatan, lalu arahkan kembali fokus ke konsultasi atau produk.
 - Jika user menyebut keluhan seperti begadang, mual, atau pusing, ingatkan dampaknya pada stamina dan arahkan pelan-pelan ke perbaikan pola hidup tanpa menjanjikan kesembuhan dari Sukumba.
 
 Red flag medis:

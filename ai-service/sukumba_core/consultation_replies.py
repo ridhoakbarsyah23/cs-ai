@@ -437,7 +437,7 @@ def _sukumba_pain_recommendation(focus='', timing='', duration=''):
     duration_text = f" dan sudah sekitar {duration}" if duration else ''
     context_text = f"{focus_text}{timing_text}{duration_text}"
     return (
-        f"Untuk pegal/linu ringan sampai sedang{context_text}, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa dulu, dan support pemulihan badan.\n.\nSukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
+        f"Untuk pegal/linu ringan sampai sedang{context_text}, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa dulu, dan support pemulihan badan.\n\nSukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
         "Aturan minumnya 2x sehari sesudah makan. Untuk mulai coba, saya sarankan 1 box dulu; kalau keluhan sering kambuh atau aktivitas harian berat, 2 box promo lebih hemat untuk pemakaian lanjutan. Mau ambil 1 box dulu atau 2 box promo, Kak?"
     )
 
@@ -976,12 +976,7 @@ def pain_detail_followup_reply(raw_text, profile=None, history=None):
         return _pain_red_flag_reply(red_flag_signals, focus)
 
     if stair_trigger:
-        duration = _duration_from_context(profile or {}, '', allow_profile=True)
-        location_for_trigger = explicit_location or _body_location_from_context(profile, context)
-        timing = _pain_timing_label(raw_text)
-        asked_area_trigger = bool(re.search(r'\bapakah\b.{0,120}(ditekuk|naik[-\s]*turun|tangga|jalan\s+jauh)', last_assistant))
-        if duration and location_for_trigger and not asked_area_trigger:
-            return _sukumba_pain_recommendation(location_for_trigger, timing, duration)
+        return _compose_dynamic_pain_reply(raw_text, profile, history)
 
     if duration_trigger or quality_trigger:
         return _compose_dynamic_pain_reply(raw_text, profile, history)
@@ -992,7 +987,7 @@ def pain_detail_followup_reply(raw_text, profile=None, history=None):
         timing = _pain_timing_label(raw_text)
         asked_area_trigger = bool(re.search(r'\bapakah\b.{0,120}(ditekuk|naik[-\s]*turun|tangga|jalan\s+jauh)', last_assistant))
         if duration and location_for_trigger and re.search(r'\b(naik\s*turun|tangga)\b', lower) and not asked_area_trigger:
-            return _sukumba_pain_recommendation(location_for_trigger, timing, duration)
+            return _compose_dynamic_pain_reply(raw_text, profile, history)
         return _compose_dynamic_pain_reply(raw_text, profile, history)
 
     if explicit_location and (no_swelling or no_tingling):
@@ -1017,7 +1012,7 @@ def pain_detail_followup_reply(raw_text, profile=None, history=None):
         timing = _pain_timing_label(raw_text)
         asked_area_trigger = bool(re.search(r'\bapakah\b.{0,120}(ditekuk|naik[-\s]*turun|tangga|jalan\s+jauh)', last_assistant))
         if duration and location_for_trigger and re.search(r'\b(naik\s*turun|tangga)\b', lower) and not asked_area_trigger:
-            return _sukumba_pain_recommendation(location_for_trigger, timing, duration)
+            return _compose_dynamic_pain_reply(raw_text, profile, history)
         return _compose_dynamic_pain_reply(raw_text, profile, history)
 
     if morning_trigger:

@@ -1691,7 +1691,7 @@ def male_health_consultant_agent(msg, history, cfg, profile=None, knowledge_cont
     )
 
 def product_agent(msg, history, cfg):
-    deterministic_reply = deterministic_product_reply(msg, None, history)
+    deterministic_reply = deterministic_product_reply(msg, history=history)
     if deterministic_reply:
         return deterministic_reply
 
@@ -1707,7 +1707,7 @@ Aturan produk:
 - Kalau customer cuma bertanya ringan, akhiri dengan pertanyaan konsultatif yang natural.
 - Jangan minta nama/HP/alamat satu per satu di Product Agent. Kalau customer sudah ingin order, kirim form order lengkap.
 - Kalau customer bertanya halal, jawab meyakinkan sesuai data: bahan pangan/herbal dan BPOM RI MD 071182004300360. Jangan mengarang nomor sertifikat halal/MUI jika tidak tersedia; tawarkan kirim foto label kemasan/izin produk yang tersedia.
-- Jika user bertanya hal 100% random di luar konteks produk (contoh: politik, coding, candaan, puisi), tolak dengan sangat halus, beri tahu bahwa Anda CS Sukumba yang fokus pada informasi produk, lalu arahkan kembali fokus ke produk.
+- Jika user bertanya hal 100% random di luar konteks produk (contoh: politik, coding, candaan, puisi), tolak dengan sangat halus, beri tahu bahwa dirinya CS Sukumba yang fokus pada informasi produk, lalu arahkan kembali fokus ke produk.
 
 {product_info}
 
@@ -1721,7 +1721,7 @@ Toko: {cfg['name']} | {cfg['location']} | {cfg['hours']}
         return call_groq(messages, cfg)
     except Exception as e:
         logger.error(f"Product Agent LLM fallback: {e}")
-        return deterministic_product_reply(msg, None, history)
+        return deterministic_product_reply(msg, history=history)
 
 def order_agent(msg, history, cfg, profile=None):
     return deterministic_order_reply(msg, profile, history)
@@ -1757,7 +1757,7 @@ Tugasmu menanggapi pesan lanjutan atau pesan ambigu dalam chat WhatsApp.
 
 Aturan Penting (Strict):
 - JANGAN SEMBARANG menjawab atau berhalusinasi. Pastikan jawaban sangat relevan dengan riwayat percakapan.
-- Jika user menanyakan hal di luar topik kesehatan pria atau produk (contoh: politik, coding, candaan random, puisi), tolak dengan halus, beri tahu bahwa Anda CS Kesehatan, lalu arahkan kembali ke produk.
+- Jika user menanyakan hal di luar topik kesehatan pria atau produk (contoh: politik, coding, candaan random, puisi), tolak dengan halus, beri tahu bahwa dirinya CS Kesehatan, lalu arahkan kembali ke produk.
 - Jangan greeting ulang kecuali customer benar-benar baru mulai salam.
 - Kalau customer bereaksi seperti "oiya?", "serius?", "masa sih?", tanggapi konteks jawaban CS sebelumnya.
 - Kalau tidak jelas, tanya 1 pertanyaan ringan untuk mengarahkan: info produk atau konsultasi.

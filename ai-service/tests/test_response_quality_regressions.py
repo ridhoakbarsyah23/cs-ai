@@ -150,6 +150,40 @@ class ResponseQualityRegressionTest(unittest.TestCase):
         self.assertEqual(updates.get("consultation_topic"), "general_health")
         self.assertEqual(updates.get("pending_slot"), "pain_detail")
 
+    def test_pain_timing_followup_does_not_jump_to_vitality(self):
+        payload = self.ask(
+            "Biasanya terasa saat naik turun tangga kak",
+            history=[
+                {"role": "user", "content": "Badan pegel pegel bisa?"},
+                {"role": "assistant", "content": "Baik Kak, untuk keluhan pegal saya bantu arahkan ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"},
+                {"role": "user", "content": "Bagian kaki dan sudah 5 hari"},
+                {"role": "assistant", "content": "Baik Kak, pegal/linu di kaki sudah sekitar 5 hari ya. Untuk kakinya, biasanya lebih terasa setelah jalan/berdiri lama, naik-turun tangga, atau saat istirahat?"},
+            ],
+            profile={
+                "active_flow": "consultation",
+                "conversation_mode": "consultation",
+                "consultation_topic": "male_vitality",
+                "complaint": "pegal/linu di kaki",
+                "complaint_detail": "pegal/linu di kaki sudah 5 hari",
+                "duration": "5 hari",
+                "last_question_id": "ask_pain_detail",
+                "pending_slot": "pain_detail",
+            },
+        )
+        content = self.reply_text(payload).lower()
+        updates = payload["_meta"].get("profile_updates", {})
+
+        self.assertEqual(payload["_meta"].get("intent"), "male_health")
+        self.assertIn("kaki", content)
+        self.assertIn("naik-turun tangga", content)
+        self.assertIn("bengkak", content)
+        self.assertNotIn("vitalitas pria", content)
+        self.assertNotIn("ereksi", content)
+        self.assertNotIn("stamina hubungan", content)
+        self.assertEqual(updates.get("consultation_topic"), "general_health")
+        self.assertEqual(updates.get("pending_slot"), "pain_detail")
+
+
     def test_product_priority_template_reply_is_guarded(self):
         def raw_template(*_args, **_kwargs):
             return (

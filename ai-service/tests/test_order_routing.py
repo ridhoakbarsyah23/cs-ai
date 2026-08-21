@@ -249,7 +249,7 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
         cases = [
             ({"active_flow": "consultation"}, "Semoga penjelasannya membantu"),
             ({"active_flow": "male_health"}, "Semoga penjelasannya membantu"),
-            ({"active_flow": "order"}, "Pesanan Anda segera kami proses"),
+            ({"active_flow": "order"}, "Pesanan Kakak segera kami proses"),
             ({"active_flow": "product_info"}, "Ada lagi yang bisa dibantu"),
         ]
         for profile, expected in cases:
@@ -274,7 +274,7 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
             },
             headers={"X-Internal-Key": ai_service_v2.INTERNAL_API_KEY},
         ).get_json()
-        self.assertIn("Pesanan Anda segera kami proses", payload["choices"][0]["message"]["content"])
+        self.assertIn("Pesanan Kakak segera kami proses", payload["choices"][0]["message"]["content"])
 
 
 class GreetingRoutingRegressionTest(unittest.TestCase):
@@ -384,7 +384,7 @@ class ProductInfoRoutingRegressionTest(unittest.TestCase):
             "komposisi nya apa kak?",
             history=[
                 {"role": "user", "content": "manfaat nya apa kak"},
-                {"role": "assistant", "content": "SUKUMBA dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu."},
+                {"role": "assistant", "content": "SUKUMBA dapat menjadi ikhtiar untuk membantu mendukung kenyamanan sendi dan otot, menunjang fleksibilitas gerak, membantu badan terasa lebih nyaman saat pegal/linu, serta mendukung stamina tubuh."},
             ],
         )
         content = payload["choices"][0]["message"]["content"]
@@ -452,7 +452,8 @@ class ProductInfoRoutingRegressionTest(unittest.TestCase):
         payload = self.ask("manfaat nya apa kak")
         content = payload["choices"][0]["message"]["content"]
         self.assertIn("Manfaat Sukumba", content)
-        self.assertIn("meredakan peradangan sendi", content)
+        self.assertIn("mendukung kenyamanan sendi", content)
+        self.assertIn("mendukung stamina tubuh", content)
         self.assertNotIn("mau info manfaat", content.lower())
 
 

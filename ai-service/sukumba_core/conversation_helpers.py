@@ -103,14 +103,14 @@ def closing_thank_you_reply(raw_text, profile=None, history=None):
     # For consultation flow - emphasize care and offer to help more
     if active_flow == 'consultation':
         if is_bye:
-            return "Siap Kak. Semoga kesehatan Anda selalu terjaga. Jangan ragu untuk chat lagi kalau ada keluhan 💚"
+            return "Siap Kak. Semoga kesehatan Kakak selalu terjaga. Jangan ragu untuk chat lagi kalau ada keluhan 💚"
         return "Sama-sama Kak. Semoga penjelasannya membantu. Jangan ragu untuk tanya lagi ya 💚"
 
     # For order flow - confirm order handling
     elif active_flow in {'order', 'post_order', 'shipping'}:
         if is_bye:
-            return "Siap Kak. Pesanan Anda segera kami proses. Terima kasih sudah berbeli!"
-        return "Siap Kak. Pesanan Anda segera kami proses. Terima kasih 😊"
+            return "Siap Kak. Pesanan Kakak segera kami proses. Terima kasih sudah berbelanja!"
+        return "Siap Kak. Pesanan Kakak segera kami proses. Terima kasih 😊"
 
     # For product/inquiry flows - offer more help
     elif active_flow in {'product', 'triage'}:
