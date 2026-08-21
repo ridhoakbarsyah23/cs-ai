@@ -906,20 +906,37 @@ function inferIndonesianProvince(value) {
   return aliases[normalized] || '';
 }
 
+function inferIndonesianProvinceInText(value) {
+  const normalized = cleanFlexibleOrderValue(value).toLowerCase().replace(/\./g, '').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const provinceNames = [
+    'papua barat daya', 'papua pegunungan', 'papua selatan', 'papua tengah', 'papua barat',
+    'kepulauan bangka belitung', 'kepulauan riau', 'sumatera selatan', 'sumatera utara', 'sumatera barat',
+    'kalimantan selatan', 'kalimantan tengah', 'kalimantan timur', 'kalimantan utara', 'kalimantan barat',
+    'sulawesi tenggara', 'sulawesi selatan', 'sulawesi tengah', 'sulawesi utara', 'sulawesi barat',
+    'nusa tenggara barat', 'nusa tenggara timur', 'di yogyakarta', 'jawa tengah', 'jawa timur', 'jawa barat',
+    'dki jakarta', 'maluku utara', 'papua', 'maluku', 'gorontalo', 'bali', 'banten', 'lampung', 'bengkulu', 'jambi', 'riau', 'aceh',
+    'jabar', 'jateng', 'jatim', 'sumut', 'sumbar', 'sumsel', 'kepri', 'jogja', 'ntb', 'ntt', 'kalbar', 'kalteng', 'kalsel', 'kaltim', 'kaltara', 'sulut', 'sulteng', 'sulbar', 'sulsel', 'sultra'
+  ];
+  const match = provinceNames.find(name => new RegExp(`(^|\\s)${name.replace(/ /g, '\\s+')}($|\\s)`, 'i').test(normalized));
+  return match ? inferIndonesianProvince(match) || titleCaseFlexibleOrder(match) : '';
+}
+
 function extractFlexibleOrderLocation(text, fields) {
   const full = String(text || '').replace(/\r/g, ' ');
   const capture = pattern => {
     const match = full.match(pattern);
-    return match && match[1] ? titleCaseFlexibleOrder(match[1]) : '';
+    if (!match || !match[1]) return '';
+    const value = cleanInlineFlexibleOrderChunk(match[1]);
+    return value ? titleCaseFlexibleOrder(value) : '';
   };
   const found = { ...fields };
-  if (!found.village) found.village = capture(/\b(?:kel(?:urahan)?|desa)\.?\s+(.+?)(?=\s+\b(?:kec(?:amatan)?|kab(?:upaten)?|kota|prov(?:insi)?|order|cod|tf|trf|transfer)\b|[,;\n]|$)/i);
-  if (!found.district) found.district = capture(/\b(?:kec(?:amatan)?)\.?\s+(.+?)(?=\s+\b(?:kel(?:urahan)?|desa|kab(?:upaten)?|kota|prov(?:insi)?|order|cod|tf|trf|transfer)\b|[,;\n]|$)/i);
-  if (!found.city) found.city = capture(/\b(?:kab(?:upaten)?|kota)\.?\s+(.+?)(?=\s+\b(?:kec(?:amatan)?|kel(?:urahan)?|desa|prov(?:insi)?|order|cod|tf|trf|transfer)\b|[,;\n]|$)/i);
-  if (!found.province) found.province = capture(/\b(?:prov(?:insi)?)\.?\s+(.+?)(?=\s+\b(?:kec(?:amatan)?|kel(?:urahan)?|desa|kab(?:upaten)?|kota|order|cod|tf|trf|transfer)\b|[,;\n]|$)/i);
+  if (!found.village) found.village = capture(/\b(?:kel(?:urahan)?|desa)\.?\s+(.+?)(?=\s+\b(?:kec(?:amatan)?|kab(?:upaten)?|kota|prov(?:insi)?|mau|ingin|pengen|order|pesan|pesen|paket|produk|pembayaran|cod|tf|trf|transfer|keluhan|catatan)\b|[,;\n]|$)/i);
+  if (!found.district) found.district = capture(/\b(?:kec(?:amatan)?)\.?\s+(.+?)(?=\s+\b(?:kel(?:urahan)?|desa|kab(?:upaten)?|kota|prov(?:insi)?|mau|ingin|pengen|order|pesan|pesen|paket|produk|pembayaran|cod|tf|trf|transfer|keluhan|catatan)\b|[,;\n]|$)/i);
+  if (!found.city) found.city = capture(/\b(?:kab(?:upaten)?|kota)\.?\s+(.+?)(?=\s+\b(?:kec(?:amatan)?|kel(?:urahan)?|desa|prov(?:insi)?|mau|ingin|pengen|order|pesan|pesen|paket|produk|pembayaran|cod|tf|trf|transfer|keluhan|catatan)\b|[,;\n]|$)/i);
+  if (!found.province) found.province = capture(/\b(?:prov(?:insi)?)\.?\s+(.+?)(?=\s+\b(?:kec(?:amatan)?|kel(?:urahan)?|desa|kab(?:upaten)?|kota|mau|ingin|pengen|order|pesan|pesen|paket|produk|pembayaran|cod|tf|trf|transfer|keluhan|catatan)\b|[,;\n]|$)/i);
   if (!found.province) {
     const tail = full.split(/[,;\n]/).map(part => part.trim()).filter(Boolean).pop() || '';
-    found.province = inferIndonesianProvince(tail);
+    found.province = inferIndonesianProvince(tail) || inferIndonesianProvinceInText(full);
   }
 
   if (!found.city && found.district) {
@@ -932,13 +949,55 @@ function extractFlexibleOrderLocation(text, fields) {
   return found;
 }
 
+
+function cleanInlineFlexibleOrderChunk(value) {
+  return cleanFlexibleOrderValue(value)
+    .replace(/\b(?:mau|ingin|pengen)?\s*(?:order|pesan|pesen|beli|ambil)?\s*(?:sukumba\s*)?(?:1|2|satu|dua)\s*(?:box|bok|paket|pcs|botol)\b.*$/i, '')
+    .replace(/\b(?:cod|bayar\s+di\s+tempat|tf|trf|transfer|pembayaran)\b.*$/i, '')
+    .replace(/\b(?:keluhan|catatan|note)\b.*$/i, '')
+    .replace(/\b(?:no\.?\s*hp|nomor\s*hp|hp|wa)\b\s*[:：-]?\s*\+?\d[\d\s().-]{7,}\d\b/ig, '')
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractInlineFlexibleOrderFields(text, fields = {}) {
+  const full = String(text || '').replace(/\r/g, ' ').replace(/\s+/g, ' ').trim();
+  const found = { ...(fields || {}) };
+  if (!full) return found;
+
+  if (!found.name) {
+    const nameMatch = full.match(/\b(?:nama|penerima|atas\s+nama)\s*(?:saya|aku)?\s*[:：-]?\s*([a-zA-ZÀ-ÿ\s.'-]{2,60}?)(?=\s+\b(?:hp|no\.?\s*hp|nomor\s*hp|wa|alamat|jalan|jl|jln|rt|rw|desa|kel(?:urahan)?|kec(?:amatan)?|kab(?:upaten)?|kota|prov(?:insi)?|paket|produk|order|pesan|pesen|cod|tf|trf|transfer|pembayaran|keluhan|catatan)\b|[,;\n]|$)/i);
+    if (nameMatch && nameMatch[1]) found.name = cleanDisplayName(nameMatch[1]);
+  }
+
+  if (!found.phone) {
+    const phoneMatch = full.match(/\b(?:\+?62|0)\d[\d\s().-]{7,}\d\b/);
+    if (phoneMatch) found.phone = phoneMatch[0];
+  }
+
+  if (!found.street) {
+    const addressMatch = full.match(/\b(?:alamat(?:\s+(?:lengkap|jalan|kirim|pengiriman))?|jalan|jl|jln)\s*[:：-]?\s+(.+?)(?=\s+\b(?:nama|penerima|hp|no\.?\s*hp|nomor\s*hp|wa|rt|rw|desa|kel(?:urahan)?|kec(?:amatan)?|kab(?:upaten)?|kota|prov(?:insi)?|paket|produk|mau|ingin|pengen|order|pesan|pesen|cod|tf|trf|transfer|pembayaran|keluhan|catatan)\b|$)/i);
+    if (addressMatch && addressMatch[1]) {
+      const street = cleanInlineFlexibleOrderChunk(addressMatch[1]);
+      if (street.length >= 5) found.street = titleCaseFlexibleOrder(street);
+    }
+  }
+
+  return extractFlexibleOrderLocation(full, found);
+}
+
+function isStructuredOrderLabelLine(line) {
+  return /^(?:nama|nama\s+penerima|penerima|no\.?\s*hp|nomor\s*hp|hp|wa|alamat|alamat\s+lengkap|alamat\s+jalan|jalan|patokan|rt|rw|desa|kelurahan|kecamatan|kec|kab\/?kota|kabupaten|kota|provinsi|prov|paket|produk|order|pesanan|pembayaran|metode\s+pembayaran|keluhan|catatan|note)\s*[:：]/i.test(cleanFlexibleOrderValue(line));
+}
+
 function parseFlexibleOrderForm(text, seedFields = {}) {
   const raw = String(text || '').trim();
   if (!raw) return null;
   const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(line => line && !isFlexibleOrderNoiseLine(line));
   if (!lines.length) return null;
 
-  const fields = extractFlexibleOrderLocation(raw, { ...seedFields });
+  const fields = extractInlineFlexibleOrderFields(raw, extractFlexibleOrderLocation(raw, { ...seedFields }));
   const phoneMatch = raw.match(/\b(?:\+?62|0)\d[\d\s().-]{7,}\d\b/);
   if (!fields.phone && phoneMatch) fields.phone = phoneMatch[0];
 
@@ -956,6 +1015,7 @@ function parseFlexibleOrderForm(text, seedFields = {}) {
     const compact = cleanFlexibleOrderValue(line);
     const lower = compact.toLowerCase();
     if (!compact) return;
+    if (isStructuredOrderLabelLine(line)) return;
     if (/\b(?:\+?62|0)\d[\d\s().-]{7,}\d\b/.test(compact)) return;
     if (/^(cod|tf|trf|transfer|bayar\s+di\s+tempat)$/i.test(compact)) return;
     if (/\b(order|pesan|pesen|ambil|paket)\b\s*(1|2|satu|dua)?\s*(box|bok|paket)?/i.test(compact) || /\b(1|2|satu|dua)\s*(box|bok|paket)\b/i.test(compact)) return;
@@ -1059,7 +1119,48 @@ function isPackageOrderShortcut(text) {
   return false;
 }
 
+function hasRealCustomerOrderDataForParsing(text, seedFields = {}) {
+  const lower = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const seed = seedFields && typeof seedFields === 'object' ? seedFields : {};
+  const hasSeedOrderData = Boolean(seed.phone || seed.street || seed.district || seed.city || seed.province || seed.name);
+  if (hasSeedOrderData) return true;
+  return /\b(?:\+?62|0)\d[\d\s().-]{7,}\d\b|\b(nama\s*:|penerima\s*:|atas\s+nama|alamat\s*:|alamat\s+lengkap|jalan\s*:|jl\.?\s+|jln\.?\s+|rt\s*[:/]|rw\s*[:/]|kelurahan\s*:|desa\s*:|kecamatan\s*:|kab(?:upaten)?\/?kota\s*:|kota\s*:|provinsi\s*:|no\.?\s*hp|nomor\s*hp)\b/i.test(lower);
+}
+
+function isStandalonePaymentQuestionForOrderParsing(text, seedFields = {}) {
+  const lower = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!lower) return false;
+  const hasPayment = /\b(cod|bayar\s+di\s+tempat|tf|trf|transfer|rekening|rek|norek|no\s*rek|nomor\s*rekening|pembayaran)\b/i.test(lower);
+  if (!hasPayment) return false;
+  const hasQuestionStyle = /[?]|\b(bisa|boleh|ada|tersedia|support|pakai|pake|gimana|bagaimana|ngga|nggak|ga|gak|untuk|bayar|pembayaran)\b/i.test(lower);
+  const hasOrderAction = /\b(mau|ingin|pengen|pesan|pesen|order|beli|ambil|checkout|co)\b/i.test(lower);
+  const hasPackageChoice = /\b(?:1|2|satu|dua)\s*(?:box|bok|paket)\b/i.test(lower);
+  return hasQuestionStyle && !hasRealCustomerOrderDataForParsing(lower, seedFields) && !hasOrderAction && !hasPackageChoice;
+}
+
+function isShortQuestionOrIntentWithoutCustomerData(text, seedFields = {}) {
+  const lower = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!lower || hasRealCustomerOrderDataForParsing(lower, seedFields)) return false;
+
+  const compactWords = lower.split(/\s+/).filter(Boolean);
+  const shortEnough = lower.length <= 90 && compactWords.length <= 14;
+  if (!shortEnough) return false;
+
+  const asksKnownTopic = hasProductInfoQuestionSignal(lower)
+    || /\b(ongkir|ongkos\s+kirim|estimasi|jne|jnt|sicepat|anteraja|kurir|resi|pengiriman)\b/i.test(lower)
+    || /\b(cod|bayar\s+di\s+tempat|tf|trf|transfer|rekening|pembayaran)\b/i.test(lower)
+    || /\b(?:1|2|satu|dua)\s*(?:box|bok|paket)\b/i.test(lower);
+  const questionStyle = /[?]|\b(berapa|brp|bisa|boleh|ada|tersedia|gimana|bagaimana|apa|apakah|minta|lihat|cek|tanya|untuk|harga|harganya)\b/i.test(lower);
+  if (asksKnownTopic && questionStyle) return true;
+
+  const intentOnlyOrder = /\b(mau|ingin|pengen|pesan|pesen|order|beli|ambil|checkout|co)\b/i.test(lower)
+    && (/\b(?:1|2|satu|dua)\s*(?:box|bok|paket)\b/i.test(lower) || /\b(cod|tf|trf|transfer)\b/i.test(lower) || /\bsukumba\b/i.test(lower));
+  return intentOnlyOrder;
+}
+
 function shouldSkipOrderFormParsing(text, seedFields = {}) {
+  if (isStandalonePaymentQuestionForOrderParsing(text, seedFields)) return true;
+  if (isShortQuestionOrIntentWithoutCustomerData(text, seedFields)) return true;
   if (isPackageOrderShortcut(text)) return true;
   if (isGeneralQuestionStart(text)) return true;
   const productInfoOnly = hasProductInfoQuestionSignal(text) && !hasOrderDataSignal(text);
@@ -1118,7 +1219,7 @@ function parseStructuredOrderForm(text, seedFields = {}) {
 
     if (currentField === 'street') {
       const value = cleanFlexibleOrderValue(line);
-      if (value && value !== '-') fields.street = [fields.street, value].filter(Boolean).join('\n');
+      if (value && value !== '-' && !isStructuredOrderLabelLine(line)) fields.street = [fields.street, value].filter(Boolean).join('\n');
     }
   }
 
@@ -1139,7 +1240,7 @@ function parseStructuredOrderForm(text, seedFields = {}) {
 
   const signalCount = [merged.name, merged.phone, merged.street, merged.district, merged.city, merged.province, merged.package || merged.product, merged.payment].filter(Boolean).length;
   if (signalCount < 2) return null;
-  return merged;
+  return normalizeParsedOrderFields(merged);
 }
 
 
@@ -1241,7 +1342,9 @@ function normalizeAddressPart(value) {
 
 function captureAddressPart(text, pattern) {
   const match = String(text || '').match(pattern);
-  return match && match[1] ? titleCaseFlexibleOrder(match[1]) : '';
+  if (!match || !match[1]) return '';
+    const value = cleanInlineFlexibleOrderChunk(match[1]);
+    return value ? titleCaseFlexibleOrder(value) : '';
 }
 
 function normalizeStructuredOrderFields(fields = {}) {
@@ -1256,6 +1359,26 @@ function normalizeStructuredOrderFields(fields = {}) {
   if (district) normalized.district = district;
   if (city) normalized.city = city;
   if (province) normalized.province = province;
+  return normalized;
+}
+
+function trimKnownAreaFromStreet(street) {
+  return String(street || '')
+    .replace(/\s+\b(?:kel(?:urahan)?|desa|kec(?:amatan)?|kab(?:upaten)?|kota|prov(?:insi)?)\b\.?\s+.+$/i, '')
+    .replace(/\s+\b(?:jawa\s+barat|jawa\s+tengah|jawa\s+timur|dki\s+jakarta|banten|lampung|bali|riau|jambi|bengkulu|aceh|papua)\b\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeParsedOrderFields(fields = {}) {
+  const normalized = normalizeStructuredOrderFields(fields || {});
+  const phone = normalizePhoneNumber(normalized.phone || '');
+  if (phone) normalized.phone = phone;
+  normalized.payment = paymentMode(normalized.payment) || String(normalized.payment || '').toUpperCase();
+  if (normalized.street) {
+    const trimmedStreet = trimKnownAreaFromStreet(normalized.street);
+    if (trimmedStreet && trimmedStreet.length >= 5) normalized.street = trimmedStreet;
+  }
   return normalized;
 }
 
@@ -1361,8 +1484,51 @@ function structuredOrderPartialFields(from) {
   return {};
 }
 
-function missingStructuredOrderReply(missing) {
-  return `Data formnya sudah CS Syifa terima, Kak. Tapi masih ada yang perlu dilengkapi: ${missing.join(', ')}.
+function missingStructuredOrderReply(missing, fields = {}) {
+  const list = (missing || []).filter(Boolean);
+  const lowerSet = new Set(list.map(item => String(item || '').toLowerCase()));
+  const hasIdentity = Boolean(fields.name || fields.phone);
+  const hasAddressPart = Boolean(fields.street || fields.district || fields.city || fields.province);
+  const hasProductPart = Boolean(fields.package || fields.product || fields.payment);
+
+  if (!list.length) return 'Data ordernya sudah CS Syifa terima ya Kak. Boleh tunggu sebentar, CS bantu cek dulu.';
+
+  const asks = [];
+  if (lowerSet.has('nama')) asks.push('nama penerima');
+  if (lowerSet.has('no. hp')) asks.push('nomor HP aktif');
+  const addressMissing = list.filter(item => /alamat|kecamatan|kab|kota|provinsi/i.test(item));
+  if (addressMissing.length) {
+    asks.push('alamat lengkap: jalan/no rumah, patokan, kecamatan, kab/kota, dan provinsi');
+  }
+  if (lowerSet.has('pembayaran cod/trf')) asks.push('pilihan pembayaran COD atau transfer');
+  if (lowerSet.has('produk/paket')) asks.push('pilihan paket 1 box atau 2 box');
+
+  const receivedParts = [];
+  if (hasIdentity) receivedParts.push('data penerima');
+  if (hasAddressPart) receivedParts.push('alamat sebagian');
+  if (hasProductPart) receivedParts.push('pilihan paket/pembayaran');
+  const receivedText = receivedParts.length ? ` Yang sudah masuk: ${receivedParts.join(', ')}.` : '';
+
+  if (addressMissing.length && list.length === addressMissing.length) {
+    return `Siap Kak, data ordernya sudah CS Syifa terima.${receivedText}
+
+Boleh lengkapi alamatnya ya Kak, formatnya:
+Jalan/no rumah:
+Patokan:
+Kecamatan:
+Kab/Kota:
+Provinsi:`;
+  }
+
+  if (list.length <= 2) {
+    return `Siap Kak, data ordernya sudah CS Syifa terima.${receivedText}
+
+Boleh kirim ${asks.join(' dan ')} ya Kak?`;
+  }
+
+  return `Siap Kak, data ordernya sudah CS Syifa terima.${receivedText}
+
+Masih perlu dilengkapi: ${asks.join('; ')}.
 
 Boleh kirim bagian yang kurang saja ya Kak?`;
 }
@@ -1687,7 +1853,7 @@ async function handleStructuredOrderForm(from, text, sock, senderNumber) {
   const previousFields = structuredOrderPartialFields(from);
   const parsedFields = parseStructuredOrderForm(text, previousFields);
   if (!parsedFields) return false;
-  const fields = normalizeStructuredOrderFields(mergeStructuredOrderFields(previousFields, parsedFields));
+  const fields = normalizeParsedOrderFields(mergeStructuredOrderFields(previousFields, parsedFields));
   const prefill = buildOrderPrefill(orderSessions[from]);
 
   const missing = validateStructuredOrder(fields, prefill);
@@ -1697,7 +1863,7 @@ async function handleStructuredOrderForm(from, text, sock, senderNumber) {
       sock,
       from,
       senderNumber,
-      missingStructuredOrderReply(missing)
+      missingStructuredOrderReply(missing, fields)
     );
     return true;
   }
@@ -2285,6 +2451,7 @@ module.exports = {
   normalizeAddressPart,
   captureAddressPart,
   normalizeStructuredOrderFields,
+  normalizeParsedOrderFields,
   cleanOrderStreetForAddress,
   compactRtRwPart,
   buildOrderAddress,

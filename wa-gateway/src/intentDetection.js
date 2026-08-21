@@ -64,7 +64,7 @@ function isShippingCourierQuestion(text) {
 }
 
 function localBenefitReply() {
-  return 'Ini untuk manfaat nya\n\nSUKUMBA dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu.';
+  return 'Bisa Kak. Sukumba bisa jadi ikhtiar untuk bantu support stamina dan badan yang sering pegal/linu, terutama supaya tubuh terasa lebih enak saat aktivitas. Kalau keluhannya sudah sering, boleh ceritakan bagian yang paling terasa ya Kak.';
 }
 
 function localCompositionReply() {
@@ -83,7 +83,7 @@ function isSideEffectQuestion(text) {
   return /\b(efek\s+samping(nya)?|ada\s+efek|bahaya|reaksi\s+(setelah|habis)\s+(minum|konsumsi)|alergi)\b/i.test(String(text || ''));
 }
 function localSideEffectReply() {
-  return "Untuk produk kami aman dan sudah BPOM.\n\nSecara umum susu kuda aman dan jarang memicu alergi.\n\nNamun, karena kandungan gula alami/laktosa dan karbohidratnya yang cukup tinggi, penderita diabetes atau mereka yang sedang membatasi asupan kalori disarankan untuk mengatur porsinya.";
+  return "Sukumba sudah BPOM ya Kak. Umumnya bisa dikonsumsi sesuai aturan minum, tapi kalau Kakak punya diabetes, alergi susu, penyakit tertentu, atau sedang minum obat dokter, lebih aman konsultasi dulu ke tenaga medis dan atur porsinya.";
 }
 async function localPriceReply() {
   return dashboardPriceLines();
@@ -1372,7 +1372,16 @@ async function localPackageOrderPrefill(text) {
 }
 
 function localPackageOrderReply(text) {
-  return '';
+  const lower = String(text || '').toLowerCase().trim();
+  if (!/\b(mau|ingin|pengen|pesan|pesen|order|beli|ambil|checkout|co)\b/i.test(lower)) return '';
+  if (!/\b(?:1|2|satu|dua)\s*(?:box|bok|paket)?\b/i.test(lower) && !/\b(cod|tf|trf|transfer)\b/i.test(lower)) return '';
+  const prefill = {};
+  const isTwoBox = /\b(2|dua)\s*(?:box|bok|paket)?\b/i.test(lower);
+  const isOneBox = /\b(1|satu)\s*(?:box|bok|paket)?\b/i.test(lower);
+  if (isTwoBox || isOneBox) prefill.package = `${isTwoBox ? '2' : '1'} box`;
+  if (/\b(cod|bayar\s+di\s+tempat)\b/i.test(lower)) prefill.payment = 'COD';
+  else if (/\b(tf|trf|transfer)\b/i.test(lower)) prefill.payment = 'TRF';
+  return localOrderFormReply('', prefill);
 }
 
 
@@ -1397,18 +1406,18 @@ function localPaymentQuestionReply(text, isInOrderFlow = false, paymentInfo = ''
   if (!asksPayment) return '';
 
   const followUpCod = isInOrderFlow
-    ? 'Silakan lanjut isi form ordernya ya Kak. Di bagian TF/COD tulis COD.'
-    : 'Kalau Kakak mau order, boleh pilih paket 1 box atau 2 box dulu.';
+    ? 'Silakan lanjut isi form ordernya ya Kak. Di bagian pembayaran tulis COD.'
+    : 'Kalau mau lanjut, Kakak boleh kirim pilihan paket dan alamat lengkap dulu ya.';
 
   const followUpGeneral = isInOrderFlow
     ? 'Silakan lanjut lengkapi form ordernya ya Kak.'
     : 'Kalau Kakak mau order, CS Syifa bantu arahkan pilih paket dan cek totalnya.';
 
   if (wantsCod && wantsTransfer) {
-    return 'Bisa Kak, pembayaran tersedia COD dan transfer. Untuk COD, totalnya nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n' + localTransferInfoReply(paymentInfo);
+    return 'Bisa Kak, pembayaran tersedia COD dan transfer. Untuk COD, bayarnya ke kurir saat paket sampai; total akhirnya CS Syifa bantu hitungkan setelah alamat lengkap karena ongkir dan biaya COD menyesuaikan wilayah.\n\n' + localTransferInfoReply(paymentInfo);
   }
   if (wantsCod) {
-    return `Bisa COD ya Kak. Total COD nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n${followUpCod}`;
+    return `Bisa COD ya Kak. Nanti bayarnya ke kurir saat paket sampai. Total akhirnya CS Syifa bantu hitungkan setelah alamat lengkap, karena ongkir dan biaya COD menyesuaikan wilayah.\n\n${followUpCod}`;
   }
   if (wantsTransfer) {
     return localTransferInfoReply(paymentInfo);
@@ -1422,7 +1431,11 @@ function promoGreetingOpening(text) {
 
 
 function localGreetingReply(text) {
-  return normalizedPromoGreetingReply();
+  const lower = String(text || '').toLowerCase();
+  if (/assalamu?alaikum|assalamualaikum/i.test(lower)) {
+    return 'Waalaikumsalam Kak, salam kenal ini dengan CS Syifa. Kakak mau tanya promo Sukumba atau konsultasi keluhan dulu?';
+  }
+  return 'Halo Kak, salam kenal ini dengan CS Syifa. Kakak mau tanya promo Sukumba atau konsultasi keluhan dulu?';
 }
 
 async function localSafeFallbackReply(text, history = [], profile = {}, isInOrderFlow = false, paymentInfo = '') {

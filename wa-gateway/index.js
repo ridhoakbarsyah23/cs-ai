@@ -903,10 +903,10 @@ function orderPaymentQuestionReply(text, session, paymentInfo) {
   if (transferFollowup && !asksAccount) return localTransferFollowupReply();
 
   if (wantsCod && wantsTransfer) {
-    return 'Bisa Kak, pembayaran tersedia COD dan transfer. Untuk COD, totalnya nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n' + localTransferInfoReply(paymentInfo);
+    return 'Bisa Kak, pembayaran tersedia COD dan transfer. Untuk COD, bayarnya ke kurir saat paket sampai; total akhirnya CS Syifa bantu hitungkan setelah alamat lengkap karena ongkir dan biaya COD menyesuaikan wilayah.\n\n' + localTransferInfoReply(paymentInfo);
   }
   if (wantsCod) {
-    return 'Bisa COD ya Kak. Total COD nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\nSilakan lanjut isi form ordernya ya Kak. Di bagian TF/COD tulis COD.';
+    return 'Bisa COD ya Kak. Nanti bayarnya ke kurir saat paket sampai. Total akhirnya CS Syifa bantu hitungkan setelah alamat lengkap, karena ongkir dan biaya COD menyesuaikan wilayah.\n\nSilakan lanjut isi form ordernya ya Kak. Di bagian pembayaran tulis COD.';
   }
   if (wantsTransfer) {
     return localTransferInfoReply(paymentInfo);
@@ -1625,6 +1625,27 @@ async function processDebouncedBatch({ debounceBatch }) {
       markPendingInboundDone(pendingInboundKeyValue, 'replied', 'order_flow');
       return true;
     }
+    const standalonePaymentQuestion = isOrderPaymentQuestion(combinedText)
+      && !/\b(?:1|2|satu|dua)\s*(?:box|bok|paket)\b/i.test(combinedText)
+      && !/\b(mau|ingin|pengen|pesan|pesen|order|beli|ambil|checkout|co)\b/i.test(combinedText)
+      && !/\b(?:\+?62|0)\d[\d\s().-]{7,}\d\b|\b(alamat|jalan|jl|jln|rt|rw|kelurahan|desa|kecamatan|kabupaten|kota|provinsi|no\.?\s*hp|nomor\s*hp|nama\s*:|penerima)\b/i.test(combinedText);
+    if (standalonePaymentQuestion) {
+      const paymentInfo = await fetchDynamicPaymentInfo(log);
+      const reply = localPaymentQuestionReply(combinedText, false, paymentInfo);
+      if (reply) {
+        const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
+        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(reply), {
+          chatId: debounceBatch.chatId,
+          sequence,
+          mode: 'template',
+          debounceGuard: guard
+        });
+        await saveHistory(senderNumber, 'assistant', reply);
+        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'standalone_payment_question');
+        log('INFO', `Standalone payment question reply used for ${senderNumber}`);
+        return true;
+      }
+    }
     if (await handleStructuredOrderForm(from, combinedText, sock, senderNumber)) {
       markPendingInboundDone(pendingInboundKeyValue, 'replied', 'structured_order_form');
       return true;
@@ -1661,7 +1682,7 @@ async function processDebouncedBatch({ debounceBatch }) {
       if (profile && profile.name) data.user_name = profile.name;
       setOrderSession(from, { step: data.user_name ? 'phone' : 'name', data, lastActivity: Date.now(), startedAt: Date.now() });
       const reply = Object.keys(prefill).length
-        ? (localPackageOrderReply(combinedText) || localOrderFormReply('Baik Kak, CS Syifa bantu pemesanan ya. Boleh lengkapi data berikut.', prefill))
+        ? localOrderFormReply('', prefill)
         : await orderHowToReply();
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
       await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(reply), {
@@ -1852,11 +1873,11 @@ async function processDebouncedBatch({ debounceBatch }) {
         await saveHistory(senderNumber, 'assistant', reply);
         markPendingInboundDone(pendingInboundKeyValue, 'replied', 'greeting_only_start');
         await saveProfile(senderNumber, {
-          active_flow: 'order',
-          active_stage: 'awaiting_order_form',
-          last_question_id: 'ask_order_form',
-          pending_slot: 'order_form',
-          last_offer_type: 'order_form',
+          active_flow: 'triage',
+          active_stage: 'awaiting_choice',
+          last_question_id: 'choose_product_or_consult',
+          pending_slot: 'conversation_choice',
+          last_offer_type: 'choice',
           state_confidence: 'high'
         }, '');
         log('INFO', `Greeting-only reply used before consultation follow-up for ${senderNumber}`);
