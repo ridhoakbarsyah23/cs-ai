@@ -96,7 +96,7 @@ def deterministic_safe_reply(raw_text, intent='conversation', profile=None, hist
         return deps.deterministic_product_reply(raw_text, profile, history)
 
     if deps.is_test_probe(lower):
-        return "Siap Kak, AI CS Sukumba aktif. Mau cek info produk atau konsultasi dulu?"
+        return "Siap Kak, CS Sukumba aktif. Mau cek info produk atau konsultasi dulu?"
     if deps.is_short_acknowledgement(lower):
         return "Siap Kak. Mau lanjut info produk Sukumba atau konsultasi dulu?"
     if deps.is_followup_reaction(lower):
@@ -167,11 +167,11 @@ def deterministic_product_reply(raw_text, deps, profile=None, history=None):
     if re.search(r'\b(harga|harganya|berapa|promo|ongkir|cod|paket)\b', lower):
         return deps.template_promo_sukumba()
     if re.search(r'\b(manfaat(nya)?|khasiat(nya)?|buat\s+apa|fungsi(nya)?|kegunaan(nya)?)\b', lower):
-        return "Manfaat Sukumba (SUKUMBA) dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu."
+        return "Bisa Kak. Sukumba bisa jadi ikhtiar untuk bantu support stamina dan badan yang sering pegal/linu, terutama supaya tubuh terasa lebih enak saat aktivitas. Kalau keluhannya sudah sering, boleh ceritakan bagian yang paling terasa ya Kak."
     if re.search(r'\b(bentuk|berupa|pil|kapsul|cair|susu)\b', lower):
         return "Sukumba bentuknya susu bubuk, Kak, bukan pil atau kapsul. Diseduh pakai air hangat lalu diminum sesudah makan."
     return (
         "Sukumba ini susu kuda Sumbawa herbal, Kak. "
-        "Manfaatnya dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu. "
+        "Bisa jadi ikhtiar untuk bantu support stamina dan badan yang sering pegal/linu. "
         "Kakak mau tanya harga atau cara minumnya dulu?"
     )

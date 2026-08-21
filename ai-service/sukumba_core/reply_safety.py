@@ -23,17 +23,21 @@ BAD_REPLY_PATTERNS = [
     r'\bknowledge base\b',
 ]
 
+BENEFIT_CLAIM_REPLACEMENTS = [
+    (
+        r"membantu meredakan peradangan sendi,\s*menguatkan tulang dan sendi,\s*melenturkan otot dan sendi,\s*membantu mengurangi rasa nyeri,\s*serta meredakan pegal linu",
+        "membantu mendukung kenyamanan sendi dan otot, menunjang fleksibilitas gerak, membantu badan terasa lebih nyaman saat pegal/linu, serta mendukung stamina tubuh",
+    ),
+]
+
 
 def soften_repetitive_opening(text):
     value = str(text or '').strip()
     replacements = [
-        (r'^Siap Kak,\s*terima kasih\.\s*', 'Terima kasih. '),
-        (r'^Siap Kak,\s*', ''),
-        (r'^Siap Kak\.\s*', ''),
-        (r'^Baik Kak,\s*berarti\s+', 'Berarti '),
-        (r'^Baik Kak,\s*saya pahami\s+', 'Saya pahami '),
-        (r'^Baik Kak,\s*', ''),
-        (r'^Baik Kak\.\s*', ''),
+        (r'^(Siap Kak,\s*){2,}', 'Siap Kak, '),
+        (r'^(Baik Kak,\s*){2,}', 'Baik Kak, '),
+        (r'^Siap Kak,\s*baik Kak,\s*', 'Baik Kak, '),
+        (r'^Baik Kak,\s*siap Kak,\s*', 'Siap Kak, '),
     ]
     for pattern, replacement in replacements:
         value = re.sub(pattern, replacement, value, count=1, flags=re.IGNORECASE)
@@ -46,6 +50,8 @@ def soften_repetitive_opening(text):
 
 def guard_reply(reply, intent='general', greeting_reply=None):
     text = html.unescape(str(reply or '')).strip()
+    for pattern, replacement in BENEFIT_CLAIM_REPLACEMENTS:
+        text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
     if not text or any(re.search(pattern, text, re.IGNORECASE) for pattern in BAD_REPLY_PATTERNS):
         if intent == 'identity':
             return "Saya CS Sukumba, Kak. Saya bantu info produk dan konsultasi seputar stamina/kesehatan pria dengan bahasa yang tetap nyaman."

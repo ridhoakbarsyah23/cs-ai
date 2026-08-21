@@ -119,6 +119,15 @@ class TemplateService:
     def order_form(self, intro=None):
         dyn = self.dynamic('Order Form', None)
         if dyn:
+            if intro:
+                body = re.sub(
+                    r'^\s*(Baik|Siap)\s+Kak,?\s*(?:untuk\s+order\s+)?(?:silakan|boleh)\s+lengkapi\s+datanya\s+ya\.?\s*',
+                    '',
+                    dyn,
+                    count=1,
+                    flags=re.IGNORECASE,
+                )
+                return f"{intro}\n\n{body.strip()}".strip()
             return dyn
         return fallback_templates.order_form(intro)
 

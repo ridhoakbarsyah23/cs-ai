@@ -21,7 +21,7 @@ def _pain_product_recommendation(focus=''):
 
 def _benefit_reply():
     return (
-        "Manfaat Sukumba (SUKUMBA) dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu."
+        "Bisa Kak. Sukumba bisa jadi ikhtiar untuk bantu support stamina dan badan yang sering pegal/linu, terutama supaya tubuh terasa lebih enak saat aktivitas. Kalau keluhannya sudah sering, boleh ceritakan bagian yang paling terasa ya Kak."
     )
 
 
@@ -39,7 +39,7 @@ def _composition_reply():
 
 
 def _side_effect_reply():
-    return 'Untuk produk kami aman dan sudah BPOM.\n\nSecara umum susu kuda aman dan jarang memicu alergi.\n\nNamun, karena kandungan gula alami/laktosa dan karbohidratnya yang cukup tinggi, penderita diabetes atau mereka yang sedang membatasi asupan kalori disarankan untuk mengatur porsinya.'
+    return 'Sukumba sudah BPOM ya Kak. Umumnya bisa dikonsumsi sesuai aturan minum, tapi kalau Kakak punya diabetes, alergi susu, penyakit tertentu, atau sedang minum obat dokter, lebih aman konsultasi dulu ke tenaga medis dan atur porsinya.'
 
 
 def _is_side_effect_question(text):
@@ -304,7 +304,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
 
     if any(phrase in lower for phrase in ['sukumba itu apa', 'apa itu sukumba', 'sukumba apa', 'produk apa', 'sukumba produk apa']):
         return (
-            'Sukumba itu susu kuda Sumbawa herbal, Kak. Manfaatnya dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu. Diminum 2x sehari sesudah makan; Kakak mau tahu cara minum atau harga promonya?',
+            'Sukumba itu susu kuda Sumbawa herbal, Kak. Manfaatnya dapat menjadi ikhtiar untuk membantu mendukung kenyamanan sendi dan otot, menunjang fleksibilitas gerak, membantu badan terasa lebih nyaman saat pegal/linu, serta mendukung stamina tubuh. Diminum 2x sehari sesudah makan; Kakak mau tahu cara minum atau harga promonya?',
             'product_info',
             'syifa_product_definition_template',
             deps.product_context_updates('high')

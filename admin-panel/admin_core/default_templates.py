@@ -28,13 +28,11 @@ Apakah Kakak mengalami masalah seperti kurang stamina, kurang bergairah, badan m
     },
     {
         'title': 'Promo',
-        'content': """SPESIAL HARGA PROMO SUSU SUKUMBA
+        'content': """Harga promo Sukumba:
+1 box Rp 99.000
+2 box Rp 159.000
 
-Harga Rp 99.000 >> 1 box SUSU SUKUMBA
-Harga Rp 159.000 >> 2 box SUSU SUKUMBA
-
-Silakan Kakak, ambil promonya sekarang juga.
-Mau ambil paket yang mana nih Kak?"""
+Kalau Kakak mau, CS Syifa bisa bantu cek ongkir sesuai alamat tujuan."""
     },
     {
         'title': 'Cara Konsumsi',
@@ -140,12 +138,7 @@ Terima kasih Kakak. Sehat selalu dan semoga dilimpahkan rezekinya."""
     },
     {
         'title': 'Info BPOM',
-        'content': """SUKUMBA sudah terdaftar BPOM ya Kak.
-
-Produk kami sudah terdaftar BPOM RI MD 071182004300360.
-SUKUMBA dibuat dari bahan pangan/herbal dan dikonsumsi sesuai aturan minum.
-
-Kalau Kakak punya riwayat penyakit atau sedang minum obat dokter, lebih aman konsultasi dulu ke tenaga medis."""
+        'content': """SUKUMBA sudah terdaftar BPOM ya Kak. Nomornya BPOM RI MD 071182004300360. Kalau Kakak punya riwayat penyakit atau sedang minum obat dokter, lebih aman konsultasi dulu ke tenaga medis ya."""
     },
     {
         'title': 'Info Halal',
@@ -155,9 +148,7 @@ SUKUMBA dibuat dari bahan pangan seperti susu kuda Sumbawa, krimer nabati, padat
     },
     {
         'title': 'Warning Diabetes',
-        'content': """SUKUMBA sudah BPOM, Kak, tapi kalau Kakak punya diabetes sebaiknya tetap lebih hati-hati.
-
-Karena ada kandungan gula alami/laktosa dan karbohidrat, porsinya perlu diatur dan lebih aman konsultasi dulu ke tenaga medis kalau gula darah sedang tidak stabil atau sedang minum obat rutin."""
+        'content': """Sukumba sudah BPOM, Kak, tapi kalau Kakak punya diabetes sebaiknya tetap lebih hati-hati. Karena ada kandungan gula alami/laktosa dan karbohidrat, porsinya perlu diatur dan lebih aman konsultasi dulu ke tenaga medis kalau gula darah sedang tidak stabil atau sedang minum obat rutin."""
     },
     {
         'title': 'Komposisi',
@@ -207,10 +198,7 @@ DEFAULT_FAQS = [
     {
         'question': 'Apa manfaat Sukumba untuk kesehatan sendi?',
         'answer': (
-            'Ini untuk manfaat nya\n\n'
-            'SUKUMBA dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, '
-            'menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu '
-            'mengurangi rasa nyeri, serta meredakan pegal linu.'
+            'Bisa Kak. Sukumba bisa jadi ikhtiar untuk bantu support stamina dan badan yang sering pegal/linu, terutama supaya tubuh terasa lebih enak saat aktivitas. Kalau keluhannya sudah sering, boleh ceritakan bagian yang paling terasa ya Kak.'
         ),
         'image_url': '/static/uploads/manfaat-sukumba-sendi.jpeg',
     },
