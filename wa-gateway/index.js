@@ -103,6 +103,10 @@ const PENDING_INBOUND_FILE = process.env.WA_PENDING_INBOUND_FILE || path.join(__
 const PENDING_INBOUND_TTL_MS = Math.max(60000, parseInt(process.env.WA_PENDING_INBOUND_TTL_MS || '3600000', 10) || 3600000);
 const PENDING_INBOUND_MAX_ATTEMPTS = Math.max(1, parseInt(process.env.WA_PENDING_INBOUND_MAX_ATTEMPTS || '3', 10) || 3);
 const PENDING_INBOUND_RECOVERY_DELAY_MS = Math.max(1000, parseInt(process.env.WA_PENDING_INBOUND_RECOVERY_DELAY_MS || '5000', 10) || 5000);
+const WA_DOWN_ALERT_AFTER_MS = Math.max(30000, parseInt(process.env.WA_DOWN_ALERT_AFTER_MS || '120000', 10) || 120000);
+const WA_DOWN_ALERT_COOLDOWN_MS = Math.max(60000, parseInt(process.env.WA_DOWN_ALERT_COOLDOWN_MS || '900000', 10) || 900000);
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 const pendingReplyQueue = [];
 let pendingReplyDrainTimer = null;
 let pendingReplyDrainRunning = false;
@@ -110,6 +114,9 @@ let pendingInboundRecoveryTimer = null;
 let pendingInboundRecoveryRunning = false;
 let lastInboundRecoveryAt = '';
 let lastInboundRecoveryError = '';
+let lastReadyState = false;
+let waDownSince = 0;
+let lastDownAlertAt = 0;
 let pendingInboundRecords = loadPendingInboundRecords();
 
 
@@ -117,6 +124,72 @@ function setWAStatus(status, detail = '') {
   waStatus = status;
   waStatusDetail = detail;
   waStatusUpdatedAt = new Date().toISOString();
+}
+
+
+async function sendGatewayAlert(text) {
+  const message = String(text || '').trim();
+  if (!message) return false;
+  try {
+    const res = await axios.post(
+      `${ADMIN_URL}/api/internal/telegram-alert`,
+      { text: message.slice(0, 4096) },
+      { ...axiosConfig, timeout: 10000 }
+    );
+    if (res.data?.success) return true;
+    log('WARN', `Gateway alert via admin skipped: ${res.data?.error || 'unknown'}`);
+  } catch (e) {
+    log('WARN', `Gateway alert via admin failed: ${e.message}`);
+  }
+
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+    log('WARN', `Gateway alert skipped; Telegram env not configured: ${message}`);
+    return false;
+  }
+  try {
+    await axios.post(
+      `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
+      { chat_id: TELEGRAM_CHAT_ID, text: message.slice(0, 4096), parse_mode: 'HTML' },
+      { timeout: 10000 }
+    );
+    return true;
+  } catch (e) {
+    log('ERROR', `Gateway alert Telegram failed: ${e.message}`);
+    return false;
+  }
+}
+
+function startWAHealthMonitor() {
+  setInterval(() => {
+    const ready = Boolean(sock && isReady && waStatus === 'connected');
+    const now = Date.now();
+    if (ready) {
+      if (waDownSince && !lastReadyState) {
+        log('INFO', `WA recovered after ${Math.round((now - waDownSince) / 1000)}s`);
+      }
+      waDownSince = 0;
+      lastReadyState = true;
+      return;
+    }
+    if (!waDownSince) waDownSince = now;
+    lastReadyState = false;
+    const downForMs = now - waDownSince;
+    if (downForMs < WA_DOWN_ALERT_AFTER_MS) return;
+    if (now - lastDownAlertAt < WA_DOWN_ALERT_COOLDOWN_MS) return;
+    lastDownAlertAt = now;
+    const retryText = reconnectDueAt ? ` Retry in ${Math.max(0, Math.round((reconnectDueAt - now) / 1000))}s.` : '';
+    const message = [
+      '<b>WA Gateway belum ready</b>',
+      `Status: ${waStatus}`,
+      `Detail: ${waStatusDetail || '-'}`,
+      `Down: ${Math.round(downForMs / 1000)}s`,
+      `Last disconnect: ${lastDisconnectCode || '-'} ${lastDisconnectDetail || ''}`.trim(),
+      `Pending inbound: ${pendingInboundRecords.length}`,
+      retryText.trim()
+    ].filter(Boolean).join('\n');
+    log('WARN', `WA down alert: status=${waStatus} detail=${waStatusDetail || '-'} downForMs=${downForMs}`);
+    sendGatewayAlert(message).catch(() => {});
+  }, 30000).unref?.();
 }
 
 function loadPendingInboundRecords() {
@@ -2683,6 +2756,14 @@ app.get('/wa-status', requireInternalAuth, (req, res) => res.json({
   reconnecting: !!reconnectTimer,
   pendingReplyQueue: pendingReplyQueue.length,
   pendingInbound: pendingInboundSummary(),
+  healthMonitor: {
+    downSince: waDownSince ? new Date(waDownSince).toISOString() : '',
+    downForMs: waDownSince ? Math.max(0, Date.now() - waDownSince) : 0,
+    alertAfterMs: WA_DOWN_ALERT_AFTER_MS,
+    alertCooldownMs: WA_DOWN_ALERT_COOLDOWN_MS,
+    adminAlertEndpoint: `${ADMIN_URL}/api/internal/telegram-alert`,
+    telegramConfigured: Boolean(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID)
+  },
   retryInMs: reconnectDueAt ? Math.max(0, reconnectDueAt - Date.now()) : 0,
   lastDisconnectCode,
   lastDisconnectDetail,
@@ -2760,6 +2841,7 @@ app.get('/health', (req, res) => res.json({
 // ------------------------------------------------------------------
 app.listen(PORT, () => {
   log('INFO', `WA Gateway v2.6-save-creds-scope-fix on port ${PORT}`);
+  startWAHealthMonitor();
   connectToWhatsApp().catch(error => {
     log('ERROR', 'Initial WA connect failed: ' + error.message);
     scheduleBackoffReconnect('initial_connect_failed');

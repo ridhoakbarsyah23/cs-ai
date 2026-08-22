@@ -7,7 +7,7 @@ import sqlite3
 import requests
 from flask import Blueprint, jsonify, request
 
-from admin_core.auth import login_required
+from admin_core.auth import login_required, require_internal_auth
 from admin_core.db import get_db
 
 
@@ -27,6 +27,41 @@ def create_telegram_bp(config, get_setting, logger):
             c = conn.cursor()
             c.execute('SELECT * FROM telegram_users ORDER BY id DESC')
             return jsonify([dict(row) for row in c.fetchall()])
+
+    @bp.route('/api/internal/telegram-alert', methods=['POST'])
+    @require_internal_auth
+    def internal_telegram_alert():
+        payload = request.get_json(silent=True) or {}
+        text = str(payload.get('text') or '').strip()[:4096]
+        if not text:
+            return jsonify({'success': False, 'error': 'text kosong'}), 400
+        tg_token = telegram_token()
+        if not tg_token:
+            return jsonify({'success': False, 'error': 'Token Telegram belum diset'}), 503
+        sent = 0
+        errors = []
+        with get_db() as conn:
+            c = conn.cursor()
+            c.execute('SELECT chat_id, name FROM telegram_users ORDER BY id DESC')
+            users = c.fetchall()
+        if not users:
+            return jsonify({'success': False, 'error': 'Belum ada user Telegram terdaftar'}), 503
+        for user in users:
+            chat_id = str(user['chat_id'])
+            try:
+                res = requests.post(
+                    f'https://api.telegram.org/bot{tg_token}/sendMessage',
+                    json={'chat_id': chat_id, 'text': text, 'parse_mode': 'HTML'},
+                    timeout=8
+                )
+                data = res.json() if res.text else {}
+                if res.ok and data.get('ok', True):
+                    sent += 1
+                else:
+                    errors.append({'chat_id': chat_id, 'error': data.get('description') or res.text[:160]})
+            except Exception as exc:
+                errors.append({'chat_id': chat_id, 'error': str(exc)[:160]})
+        return jsonify({'success': sent > 0, 'sent': sent, 'errors': errors[:5]})
 
     @bp.route('/api/telegram-users', methods=['POST'])
     @login_required
