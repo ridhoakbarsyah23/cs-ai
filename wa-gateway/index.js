@@ -2801,14 +2801,12 @@ app.post('/wa-reconnect', requireInternalAuth, async (req, res) => {
     connectionGeneration++;
     clearConnectionTimers();
     stopCurrentSocket();
-    resetAuthDir();
     lastQR = null;
     isReady = false;
     lastDisconnectCode = null;
-    armManualQrFastRetry();
-    setWAStatus('connecting', 'manual_reconnect_reset_auth');
+    setWAStatus('connecting', 'manual_reconnect_keep_auth');
     setTimeout(() => connectToWhatsApp().catch(error => { log('ERROR', 'Manual reconnect failed: ' + error.message); scheduleBackoffReconnect('manual_reconnect_failed'); }), 800);
-    res.json({ success: true, status: waStatus, detail: waStatusDetail });
+    res.json({ success: true, status: waStatus, detail: waStatusDetail, authPreserved: true });
   } catch (e) { res.status(500).json({ success: false, error: e.message }); }
 });
 
