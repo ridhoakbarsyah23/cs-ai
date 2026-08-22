@@ -25,6 +25,34 @@ function initSettingsTabs(){
 }
 
 document.addEventListener("DOMContentLoaded", initSettingsTabs);
+
+var LLM_PROVIDER_PRESETS = {
+  openrouter: { apiUrl: "https://openrouter.ai/api/v1/chat/completions", model: "qwen/qwen3-32b:free", keyLabel: "OpenRouter" },
+  gemini: { apiUrl: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-3.6-flash", keyLabel: "Gemini" },
+  groq: { apiUrl: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.1-8b-instant", keyLabel: "Groq" },
+  openai: { apiUrl: "", model: "", keyLabel: "OpenAI-compatible" },
+  local: { apiUrl: "", model: "", keyLabel: "Local LLM" }
+};
+
+function applyLlmProviderPreset(force){
+  var providerEl = document.getElementById("s-provider");
+  var apiUrlEl = document.getElementById("s-api-url");
+  var modelEl = document.getElementById("s-model");
+  var apiKeyEl = document.getElementById("s-apikey");
+  if (!providerEl || !apiUrlEl || !modelEl) return;
+  var preset = LLM_PROVIDER_PRESETS[providerEl.value] || {};
+  if (force || !apiUrlEl.value.trim()) apiUrlEl.value = preset.apiUrl || apiUrlEl.value;
+  if (force || !modelEl.value.trim()) modelEl.value = preset.model || modelEl.value;
+  if (apiKeyEl && preset.keyLabel) apiKeyEl.placeholder = preset.keyLabel + " key";
+}
+
+function initLlmProviderPreset(){
+  var providerEl = document.getElementById("s-provider");
+  if (!providerEl) return;
+  providerEl.addEventListener("change", function(){ applyLlmProviderPreset(true); });
+}
+
+document.addEventListener("DOMContentLoaded", initLlmProviderPreset);
 async function loadSettings(){
   var s = await api.get("/api/settings");
   document.getElementById("s-name").value = s.company_name||"";
@@ -34,13 +62,14 @@ async function loadSettings(){
   document.getElementById("s-contact").value = s.company_contact||"";
   document.getElementById("s-payment-info").value = s.payment_info||"BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991";
   document.getElementById("s-provider").value = s.llm_provider||"openrouter";
-  document.getElementById("s-api-url").value = s.llm_api_url||"https://openrouter.ai/api/v1/chat/completions";
-  document.getElementById("s-model").value = s.ai_model||"qwen/qwen3-32b:free";
+  document.getElementById("s-api-url").value = s.llm_api_url||"";
+  document.getElementById("s-model").value = s.ai_model||"";
+  applyLlmProviderPreset(false);
   var apiKeyInput = document.getElementById("s-apikey");
   apiKeyInput.value = "";
   apiKeyInput.placeholder = (s.llm_api_key_configured || s.groq_api_key_configured)
     ? "API key sudah tersimpan. Isi hanya jika ingin mengganti."
-    : "";
+    : apiKeyInput.placeholder;
   document.getElementById("s-temp").value = s.ai_temperature||"0.7";
   document.getElementById("s-tokens").value = s.ai_max_tokens||"500";
   var tgTokenInput = document.getElementById("s-tg-token");

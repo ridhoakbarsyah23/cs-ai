@@ -143,7 +143,7 @@ def create_service_blueprint(deps):
                     {'role': 'user', 'content': raw_text},
                 ],
                 cfg,
-                max_tokens=500,
+                max_tokens=1200,
             )
             raw = _clean_llm_json(raw)
             json_start = raw.find('{')

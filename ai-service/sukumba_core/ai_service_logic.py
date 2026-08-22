@@ -98,6 +98,7 @@ Aturan wajib agar balasan nyambung:
 """
 
 DEFAULT_LLM_API_URL = CONFIG.default_llm_api_url
+DEFAULT_LLM_MODEL = CONFIG.default_llm_model
 ADMIN_API = CONFIG.admin_api
 PRODUCTS_API = CONFIG.products_api
 FAQS_API = CONFIG.faqs_api
@@ -1519,7 +1520,7 @@ def _answer_contains_slot(raw_text, qid):
     if qid == 'ask_lifestyle':
         return bool(re.search(r'\b(tidur|begadang|rokok|merokok|stres|stress|jam|tidak|tdk|gak|ga|nggak|ngga)\b', lower))
     if qid == 'ask_pain_detail':
-        return bool(re.search(r'\b\d{1,2}\s*(?:hari|minggu|bulan|tahun|thn|th)\b|\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|ketarik|tertarik|sendi|otot|bengkak|kesemutan|kebas|baal|menusuk|tajam|pagi|bangun\s+tidur|baru\s+bangun|bangun2|bangun-bangun|malam|malem|sore|menjelang\s+tidur|setelah|sesudah|habis|abis|aktivitas|aktifitas|jalan|berdiri|duduk|digerak(?:kan)?|bergerak|gerak|sepanjang\s+hari|seharian|terus|hilang\s+timbul|kadang|tidak|tdk|gak|ga|nggak|ngga|aman|normal|lutut|kaki|pinggang|punggung|betis|paha)\b', lower))
+        return bool(re.search(r'\b\d{1,2}\s*(?:hari|minggu|bulan|tahun|thn|th)\b|\b(pegal|pegel|pagel|linu|ngilu|nyeri|sakit|kaku|kemeng|encok|remuk|kram|keram|ketarik|tertarik|sendi|otot|bengkak|kesemutan|kebas|baal|menusuk|tajam|pagi|bangun\s+tidur|baru\s+bangun|bangun2|bangun-bangun|malam|malem|sore|menjelang\s+tidur|setelah|sesudah|habis|abis|aktivitas|aktifitas|jalan|berdiri|duduk|naik\s*turun|tangga|digerak(?:kan)?|bergerak|gerak|sepanjang\s+hari|seharian|terus|hilang\s+timbul|kadang|tidak|tdk|gak|ga|nggak|ngga|aman|normal|lutut|kaki|pinggang|punggung|betis|paha)\b', lower))
     if qid in {'ask_order_form', 'ask_order_name', 'ask_order_phone', 'ask_order_address'}:
         return bool(re.search(r'\b(?:\+?62|0)\d[\d\s().-]{7,}\d\b|\b(jl|jln|jalan|rt|rw|kel|kec|kab|kota|prov|cod|tf|transfer|box)\b', lower))
     return False
@@ -1587,6 +1588,7 @@ def get_settings():
         ADMIN_API,
         internal_api_key=INTERNAL_API_KEY,
         default_llm_api_url=DEFAULT_LLM_API_URL,
+        default_llm_model=DEFAULT_LLM_MODEL,
         llm_api_key=LLM_API_KEY,
         logger=logger,
     )
@@ -1637,18 +1639,44 @@ def consultation_flow_deps():
         male_consult_next_step=male_consult_next_step,
     )
 
-def call_groq(messages, cfg, max_tokens=None):
-    groq_cfg = dict(cfg)
-    groq_cfg['ai_model'] = 'llama-3.1-8b-instant'
-    groq_cfg['llm_api_key'] = GROQ_API_KEY or cfg.get('groq_api_key') or cfg.get('llm_api_key')
+LLM_PROVIDER_DEFAULTS = {
+    'groq': {
+        'api_url': 'https://api.groq.com/openai/v1/chat/completions',
+        'model': 'llama-3.1-8b-instant',
+    },
+    'gemini': {
+        'api_url': 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+        'model': 'gemini-3.6-flash',
+    },
+    'openrouter': {
+        'api_url': 'https://openrouter.ai/api/v1/chat/completions',
+        'model': 'qwen/qwen3-32b:free',
+    },
+}
+
+
+def call_llm(messages, cfg, max_tokens=None):
+    llm_cfg = dict(cfg or {})
+    provider = str(llm_cfg.get('llm_provider') or '').lower()
+    defaults = LLM_PROVIDER_DEFAULTS.get(provider, {})
+    if provider == 'groq':
+        llm_cfg['llm_api_key'] = GROQ_API_KEY or llm_cfg.get('groq_api_key') or llm_cfg.get('llm_api_key')
+    else:
+        llm_cfg['llm_api_key'] = llm_cfg.get('llm_api_key') or llm_cfg.get('groq_api_key') or LLM_API_KEY
+    llm_cfg['ai_model'] = llm_cfg.get('ai_model') or defaults.get('model') or DEFAULT_LLM_MODEL
     return call_chat_completion(
         messages,
-        groq_cfg,
-        'https://api.groq.com/openai/v1/chat/completions',
+        llm_cfg,
+        defaults.get('api_url') or DEFAULT_LLM_API_URL,
         logger=logger,
         preview_fn=log_preview,
         max_tokens=max_tokens,
     )
+
+
+def call_groq(messages, cfg, max_tokens=None):
+    # Historical name kept so older tests/imports still patch the same hook.
+    return call_llm(messages, cfg, max_tokens=max_tokens)
 
 # ------------------------------------------------------------------
 # 7. AGENT FUNCTIONS

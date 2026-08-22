@@ -4,6 +4,23 @@ import json
 import requests
 
 
+def normalize_chat_completion_url(api_url, provider=''):
+    """Return an OpenAI-compatible chat completions endpoint."""
+    url = str(api_url or '').strip()
+    if not url:
+        return url
+
+    normalized = url.rstrip('/')
+    provider = str(provider or '').lower()
+    if normalized.endswith('/chat/completions'):
+        return normalized
+    if normalized.endswith('/v1') or normalized.endswith('/v1beta') or normalized.endswith('/openai'):
+        return f"{normalized}/chat/completions"
+    if provider == 'gemini' and normalized.endswith('/openai/v1beta'):
+        return f"{normalized}/chat/completions"
+    return url
+
+
 def parse_llm_response_json(response, logger=None, preview_fn=None):
     """Parse OpenAI-style JSON, concatenated JSON, or SSE/NDJSON chunks."""
     text = response.text.strip()
@@ -64,10 +81,8 @@ def call_chat_completion(messages, cfg, default_api_url, logger=None, preview_fn
     if not api_key:
         raise Exception("LLM API key tidak tersedia")
 
-    api_url = cfg.get('llm_api_url') or default_api_url
-    if api_url.endswith('/v1'):
-        api_url = f"{api_url}/chat/completions"
     provider = str(cfg.get('llm_provider') or '').lower()
+    api_url = normalize_chat_completion_url(cfg.get('llm_api_url') or default_api_url, provider)
     headers = {
         'Authorization': f'Bearer {api_key}',
         'Content-Type': 'application/json',

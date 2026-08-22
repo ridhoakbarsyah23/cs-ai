@@ -13,6 +13,7 @@ class ServiceConfig:
     base_dir: str
     service_version: str
     default_llm_api_url: str
+    default_llm_model: str
     admin_api: str
     products_api: str
     faqs_api: str
@@ -28,7 +29,9 @@ class ServiceConfig:
 def load_service_config():
     admin_url = os.getenv('ADMIN_URL', 'http://admin-panel-docker:9101')
     groq_api_key = os.getenv('GROQ_API_KEY', '')
-    llm_api_key = os.getenv('LLM_API_KEY', os.getenv('OPENROUTER_API_KEY', groq_api_key))
+    gemini_api_key = os.getenv('GEMINI_API_KEY', '')
+    llm_api_key = os.getenv('LLM_API_KEY', os.getenv('OPENROUTER_API_KEY', gemini_api_key or groq_api_key))
+    default_llm_model = os.getenv('LLM_MODEL', os.getenv('GROQ_MODEL', 'llama-3.1-8b-instant'))
     telegram_bot_token = os.getenv('TELEGRAM_BOT_TOKEN', '')
 
     return ServiceConfig(
@@ -38,6 +41,7 @@ def load_service_config():
             'LLM_API_URL',
             os.getenv('GROQ_API_URL', 'https://api.groq.com/openai/v1/chat/completions')
         ),
+        default_llm_model=default_llm_model,
         admin_api=f"{admin_url}/api/public/settings",
         products_api=f"{admin_url}/api/public/products",
         faqs_api=f"{admin_url}/api/public/faqs",
