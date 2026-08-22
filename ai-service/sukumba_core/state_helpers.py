@@ -144,6 +144,14 @@ def state_updates_for_reply(reply, intent, agent, raw_text=None, profile_updates
     updates['last_question_id'] = qid
     updates['state_confidence'] = 'high' if qid != 'none' else 'medium'
     updates.update(state_from_question_id(qid))
+    if isinstance(profile_updates, dict) and profile_updates.get('pending_slot') == 'package_choice':
+        updates.update({
+            'active_flow': profile_updates.get('active_flow', 'order'),
+            'active_stage': profile_updates.get('active_stage', 'package_choice'),
+            'last_question_id': profile_updates.get('last_question_id', 'ask_package_choice'),
+            'pending_slot': 'package_choice',
+            'last_offer_type': profile_updates.get('last_offer_type', 'order'),
+        })
 
     if agent == 'test_probe_agent':
         updates.update({

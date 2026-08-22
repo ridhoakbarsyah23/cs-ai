@@ -64,7 +64,7 @@ function isShippingCourierQuestion(text) {
 }
 
 function localBenefitReply() {
-  return 'Bisa Kak. Sukumba bisa jadi ikhtiar untuk bantu support stamina dan badan yang sering pegal/linu, terutama supaya tubuh terasa lebih enak saat aktivitas. Kalau keluhannya sudah sering, boleh ceritakan bagian yang paling terasa ya Kak.';
+  return 'Manfaat Sukumba ya Kak: SUKUMBA dapat menjadi ikhtiar untuk membantu mendukung kenyamanan sendi dan otot, menunjang fleksibilitas gerak, membantu badan terasa lebih nyaman saat pegal linu atau pegal/linu, serta mendukung stamina tubuh. Aturan minumnya 2x sehari sesudah makan.';
 }
 
 function localCompositionReply() {
@@ -1407,7 +1407,7 @@ function localPaymentQuestionReply(text, isInOrderFlow = false, paymentInfo = ''
 
   const followUpCod = isInOrderFlow
     ? 'Silakan lanjut isi form ordernya ya Kak. Di bagian pembayaran tulis COD.'
-    : 'Kalau mau lanjut, Kakak boleh kirim pilihan paket dan alamat lengkap dulu ya.';
+    : 'Kalau mau lanjut, Kakak boleh pilih paket 1 box atau 2 box, lalu kirim alamat lengkap dulu ya.';
 
   const followUpGeneral = isInOrderFlow
     ? 'Silakan lanjut lengkapi form ordernya ya Kak.'
@@ -1433,9 +1433,9 @@ function promoGreetingOpening(text) {
 function localGreetingReply(text) {
   const lower = String(text || '').toLowerCase();
   if (/assalamu?alaikum|assalamualaikum/i.test(lower)) {
-    return 'Waalaikumsalam Kak, salam kenal ini dengan CS Syifa. Kakak mau tanya promo Sukumba atau konsultasi keluhan dulu?';
+    return 'Waalaikumsalam Kak, salam kenal ini dengan CS Syifa. Ada yang bisa saya bantu?';
   }
-  return 'Halo Kak, salam kenal ini dengan CS Syifa. Kakak mau tanya promo Sukumba atau konsultasi keluhan dulu?';
+  return 'Halo Kak, salam kenal ini dengan CS Syifa. Ada yang bisa saya bantu?';
 }
 
 async function localSafeFallbackReply(text, history = [], profile = {}, isInOrderFlow = false, paymentInfo = '') {
@@ -1469,6 +1469,7 @@ async function localSafeFallbackReply(text, history = [], profile = {}, isInOrde
   const consultationReply = localConsultationReply(text, history, profile);
   if (consultationReply) return consultationReply;
   if (isShortProductRequest(lower)) {
+    if (/\b(khasiat|manfaat|kegunaan|fungsi|faedah|buat\s+apa)\b/i.test(lower)) return localBenefitReply();
     return 'Sukumba adalah susu kuda Sumbawa/herbal, Kak. Manfaatnya dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu. Diminum 2x sehari sesudah makan. Kakak mau info cara minum atau harga promonya?';
   }
   if (isProductPackagingQuestion(lower)) {
@@ -1515,6 +1516,9 @@ async function localSafeFallbackReply(text, history = [], profile = {}, isInOrde
     }
     if (/\b(cara\s+minum|aturan\s+minum|dosis|minum|konsumsi)\b/i.test(lower)) {
       return 'Sukumba diminum 2x sehari sesudah makan, Kak. Bentuknya susu kuda Sumbawa/herbal, sebagai support stamina dan kondisi tubuh.';
+    }
+    if (/\b(khasiat|manfaat|kegunaan|fungsi|faedah|buat\s+apa)\b/i.test(lower)) {
+      return localBenefitReply();
     }
     if (isShippingCostQuestion(lower)) {
       return localShippingCostReply(lower);

@@ -54,7 +54,7 @@ def greeting(raw_text, greeting_label):
     else:
         opening = "Halo Kak, salam kenal ini dengan CS Syifa."
 
-    return f"{opening} Kakak mau tanya promo Sukumba atau konsultasi keluhan dulu?"
+    return f"{opening} Ada yang bisa saya bantu?"
 
 
 def ask_complaint_general():

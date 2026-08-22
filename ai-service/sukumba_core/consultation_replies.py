@@ -437,7 +437,7 @@ def _sukumba_pain_recommendation(focus='', timing='', duration=''):
     duration_text = f" dan sudah sekitar {duration}" if duration else ''
     context_text = f"{focus_text}{timing_text}{duration_text}"
     return (
-        f"Untuk pegal/linu ringan sampai sedang{context_text}, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa dulu, dan support pemulihan badan.\n\nSukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
+        f"Untuk pegal/linu ringan sampai sedang{context_text}, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa dulu, dan support pemulihan badan.\n.\nSukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
         "Aturan minumnya 2x sehari sesudah makan. Untuk mulai coba, saya sarankan 1 box dulu; kalau keluhan sering kambuh atau aktivitas harian berat, 2 box promo lebih hemat untuk pemakaian lanjutan. Mau ambil 1 box dulu atau 2 box promo, Kak?"
     )
 
@@ -976,6 +976,11 @@ def pain_detail_followup_reply(raw_text, profile=None, history=None):
         return _pain_red_flag_reply(red_flag_signals, focus)
 
     if stair_trigger:
+        duration = _duration_from_context(profile or {}, context, allow_profile=True)
+        location_for_trigger = explicit_location or _body_location_from_context(profile, context)
+        if profile.get('consultation_topic') == 'general_health' and duration and location_for_trigger == 'kaki':
+            intro = f"Baik Kak, berarti pegal/linu di {location_for_trigger} sudah sekitar {duration} dan biasanya terasa saat naik-turun tangga ya. "
+            return intro + _sukumba_pain_recommendation(location_for_trigger, 'saat naik-turun tangga', duration)
         return _compose_dynamic_pain_reply(raw_text, profile, history)
 
     if duration_trigger or quality_trigger:
@@ -1136,8 +1141,10 @@ def age_duration_followup_reply(raw_text, current=None, history=None):
         )
 
     if need == 'vitalitas':
+        if not answered_age:
+            return f"Baik Kak, keluhan vitalitas sudah sekitar {duration} ya. Usia Kakak berapa?"
         return (
-            f"Baik Kak, {age_prefix}keluhan sudah sekitar {duration} ya. "
+            f"Baik Kak, {age_prefix}keluhan vitalitas sudah sekitar {duration} ya. "
             "Supaya arahnya lebih aman, ada riwayat diabetes, tensi tinggi, jantung, atau obat rutin dari dokter?"
         )
 

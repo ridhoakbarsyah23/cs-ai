@@ -77,19 +77,41 @@ def closing_thank_you_reply(raw_text, profile=None, history=None):
 
     profile = profile if isinstance(profile, dict) else {}
     active_flow = str(profile.get('active_flow') or '').lower().strip()
+    pending_slot = str(profile.get('pending_slot') or '').lower().strip()
+    active_stage = str(profile.get('active_stage') or '').lower().strip()
+    last_question_id = str(profile.get('last_question_id') or '').lower().strip()
+    profile_text = ' '.join(
+        str(profile.get(key) or '')
+        for key in ('active_stage', 'pending_slot', 'last_question_id', 'consultation_topic', 'complaint', 'summary')
+    ).lower()
+    recent_text = ' '.join(
+        str(item.get('content') or '')
+        for item in (history or [])[-6:]
+        if isinstance(item, dict) and item.get('role') in {'user', 'assistant'}
+    ).lower()
+    context_text = f'{profile_text} {recent_text}'
+    order_complete_context = bool(re.search(
+        r'pesanan\s+berhasil\s+diterima|terima\s+kasih\s+telah\s+memesan|order\s+id\s*:\s*#?\d+|data\s+pesanan.{0,60}sudah\s+cs\s+syifa\s+terima',
+        context_text,
+    ))
+    order_pending_context = bool(
+        pending_slot in {
+            'package_choice', 'order_form', 'payment_method', 'order_payment', 'order_confirmation',
+            'order_name', 'order_phone', 'order_address', 'name', 'phone', 'address', 'province',
+            'city', 'district', 'payment', 'shipping_location',
+        }
+        or last_question_id in {
+            'ask_package_choice', 'ask_order_form', 'ask_payment_method', 'ask_order_name',
+            'ask_order_phone', 'ask_order_address', 'ask_shipping_location',
+        }
+        or active_stage in {'package_choice', 'awaiting_order_form', 'payment_method', 'awaiting_location'}
+        or re.search(r'pilih\s+paket|1\s*box.{0,30}2\s*box|boleh\s+lengkapi\s+data|nama\s*:\s*|alamat\s+lengkap|pembayaran\s*:\s*cod/trf|cod\s+atau\s+transfer', context_text)
+    )
     if active_flow in {'', 'conversation', 'triage'}:
-        profile_text = ' '.join(
-            str(profile.get(key) or '')
-            for key in ('active_stage', 'pending_slot', 'last_question_id', 'consultation_topic', 'complaint', 'summary')
-        ).lower()
-        recent_text = ' '.join(
-            str(item.get('content') or '')
-            for item in (history or [])[-6:]
-            if isinstance(item, dict) and item.get('role') in {'user', 'assistant'}
-        ).lower()
-        context_text = f'{profile_text} {recent_text}'
         if re.search(r'\b(keluhan|konsultasi|nyeri|sakit|pegal|tensi|gula darah|aturan minum)\b', context_text):
             active_flow = 'consultation'
+        elif order_complete_context:
+            active_flow = 'post_order'
         elif re.search(r'\b(order|pesan|pesanan|transfer|pembayaran|alamat|pengiriman|resi|kurir)\b', context_text):
             active_flow = 'order'
         elif re.search(r'\b(produk|harga|promo|manfaat|sukumba)\b', context_text):
@@ -106,11 +128,17 @@ def closing_thank_you_reply(raw_text, profile=None, history=None):
             return "Siap Kak. Semoga kesehatan Kakak selalu terjaga. Jangan ragu untuk chat lagi kalau ada keluhan 💚"
         return "Sama-sama Kak. Semoga penjelasannya membantu. Jangan ragu untuk tanya lagi ya 💚"
 
-    # For order flow - confirm order handling
+    # For order flow - do not imply processing while data/package is still pending.
     elif active_flow in {'order', 'post_order', 'shipping'}:
-        if is_bye:
-            return "Siap Kak. Pesanan Kakak segera kami proses. Terima kasih sudah berbelanja!"
-        return "Siap Kak. Pesanan Kakak segera kami proses. Terima kasih 😊"
+        if active_flow == 'post_order' or order_complete_context or (active_flow == 'order' and not order_pending_context):
+            if is_bye:
+                return "Siap Kak. Pesanan Kakak segera kami proses. Terima kasih sudah berbelanja."
+            return "Siap Kak. Pesanan Kakak segera kami proses. Terima kasih."
+        if pending_slot == 'package_choice' or last_question_id == 'ask_package_choice':
+            return "Sama-sama Kak. Kalau mau lanjut order, Kakak tinggal pilih paket 1 box atau 2 box ya."
+        if pending_slot in {'payment_method', 'order_payment'} or last_question_id == 'ask_payment_method':
+            return "Sama-sama Kak. Kalau mau lanjut order, Kakak tinggal pilih pembayaran COD atau transfer ya."
+        return "Sama-sama Kak. Kalau mau lanjut order, tinggal kirim data yang diminta ya. CS Syifa bantu cek pelan-pelan."
 
     # For product/inquiry flows - offer more help
     elif active_flow in {'product', 'triage'}:

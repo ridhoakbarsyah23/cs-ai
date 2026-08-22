@@ -276,6 +276,40 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
         ).get_json()
         self.assertIn("Pesanan Kakak segera kami proses", payload["choices"][0]["message"]["content"])
 
+    def test_thank_you_does_not_claim_processing_when_order_form_is_pending(self):
+        profile = {
+            "active_flow": "order",
+            "active_stage": "awaiting_order_form",
+            "last_question_id": "ask_order_form",
+            "pending_slot": "order_form",
+        }
+        content = self.ask("terimakasih", profile=profile)["choices"][0]["message"]["content"]
+        self.assertIn("Sama-sama Kak", content)
+        self.assertIn("lanjut order", content)
+        self.assertIn("kirim data", content)
+        self.assertNotIn("Pesanan Kakak segera kami proses", content)
+
+    def test_thank_you_does_not_claim_processing_when_package_choice_is_pending(self):
+        profile = {
+            "active_flow": "order",
+            "active_stage": "package_choice",
+            "last_question_id": "ask_package_choice",
+            "pending_slot": "package_choice",
+        }
+        content = self.ask("makasih kak", profile=profile)["choices"][0]["message"]["content"]
+        self.assertIn("pilih paket 1 box atau 2 box", content)
+        self.assertNotIn("Pesanan Kakak segera kami proses", content)
+
+    def test_thank_you_keeps_processing_reply_after_completed_order(self):
+        profile = {
+            "active_flow": "post_order",
+            "active_stage": "completed",
+            "last_question_id": "post_order_complete",
+            "pending_slot": "none",
+        }
+        content = self.ask("terimakasih", profile=profile)["choices"][0]["message"]["content"]
+        self.assertIn("Pesanan Kakak segera kami proses", content)
+
 
 class GreetingRoutingRegressionTest(unittest.TestCase):
     def setUp(self):

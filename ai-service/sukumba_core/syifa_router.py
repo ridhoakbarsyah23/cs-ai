@@ -11,17 +11,21 @@ from .product_helpers import age_eligibility_reply, health_safety_reply, is_age_
 
 def _pain_product_recommendation(focus=''):
     focus_text = f" di {focus}" if focus and focus not in {'badan'} else ''
+    followup = (
+        "Keluhannya sudah terasa berapa lama, Kak?"
+        if focus_text
+        else "Pegalnya paling terasa di bagian mana Kak, pinggang, kaki, pundak, atau seluruh badan?"
+    )
     return (
-        f"Kalau keluhannya pegal/linu ringan sampai sedang{focus_text}, Sukumba bisa dibantu sebagai support "
+        f"Bisa Kak, kalau keluhannya pegal/linu ringan sampai sedang{focus_text}, Sukumba bisa dibantu sebagai support "
         "untuk stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
-        "Saran saya Kakak mulai dari 1 box dulu untuk coba rutin; kalau keluhan sudah sering atau aktivitas berat, "
-        "paket 2 box lebih hemat untuk pemakaian lanjutan. Mau ambil 1 box dulu atau sekalian 2 box promo, Kak?"
+        f"{followup}"
     )
 
 
 def _benefit_reply():
     return (
-        "Bisa Kak. Sukumba bisa jadi ikhtiar untuk bantu support stamina dan badan yang sering pegal/linu, terutama supaya tubuh terasa lebih enak saat aktivitas. Kalau keluhannya sudah sering, boleh ceritakan bagian yang paling terasa ya Kak."
+        "Manfaat Sukumba ya Kak: SUKUMBA dapat menjadi ikhtiar untuk membantu mendukung kenyamanan sendi dan otot, menunjang fleksibilitas gerak, membantu badan terasa lebih nyaman saat pegal linu atau pegal/linu, serta mendukung stamina tubuh. Aturan minumnya 2x sehari sesudah makan."
     )
 
 
@@ -304,7 +308,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
 
     if any(phrase in lower for phrase in ['sukumba itu apa', 'apa itu sukumba', 'sukumba apa', 'produk apa', 'sukumba produk apa']):
         return (
-            'Sukumba itu susu kuda Sumbawa herbal, Kak. Manfaatnya dapat menjadi ikhtiar untuk membantu mendukung kenyamanan sendi dan otot, menunjang fleksibilitas gerak, membantu badan terasa lebih nyaman saat pegal/linu, serta mendukung stamina tubuh. Diminum 2x sehari sesudah makan; Kakak mau tahu cara minum atau harga promonya?',
+            'Sukumba itu susu kuda Sumbawa herbal, Kak. Manfaatnya dapat menjadi ikhtiar untuk membantu mendukung kenyamanan sendi dan otot, menunjang fleksibilitas gerak, membantu badan terasa lebih nyaman saat pegal linu atau pegal/linu, serta mendukung stamina tubuh. Diminum 2x sehari sesudah makan; Kakak mau tahu cara minum atau harga promonya?',
             'product_info',
             'syifa_product_definition_template',
             deps.product_context_updates('high')
@@ -378,10 +382,10 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             {
                 'start_order': True,
                 'active_flow': 'order',
-                'active_stage': 'awaiting_order_form',
-                'last_question_id': 'ask_order_form',
-                'pending_slot': 'order_form',
-                'last_offer_type': 'order_form',
+                'active_stage': 'package_choice',
+                'last_question_id': 'ask_package_choice',
+                'pending_slot': 'package_choice',
+                'last_offer_type': 'order',
                 'state_confidence': 'high',
             }
         )

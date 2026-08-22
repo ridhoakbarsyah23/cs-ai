@@ -83,7 +83,7 @@ def payment_method_reply(raw_text, payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA
         return (
             "Bisa COD ya Kak. Nanti bayarnya ke kurir saat paket sampai. "
             "Total akhirnya CS Syifa bantu hitungkan setelah alamat lengkap, karena ongkir dan biaya COD menyesuaikan wilayah.\n\n"
-            "Kalau mau lanjut, Kakak boleh kirim pilihan paket dan alamat lengkap dulu ya."
+            "Kalau mau lanjut, Kakak boleh pilih paket 1 box atau 2 box, lalu kirim alamat lengkap dulu ya."
         )
     if asks_transfer:
         return transfer_info_reply(payment_info)
