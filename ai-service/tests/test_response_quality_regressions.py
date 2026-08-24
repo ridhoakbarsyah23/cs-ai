@@ -28,7 +28,15 @@ class ResponseQualityRegressionTest(unittest.TestCase):
     def reply_text(self, payload):
         return payload["choices"][0]["message"]["content"]
 
-    def test_shipping_quote_is_simple_and_clean(self):
+    @patch("sukumba_core.shipping_service.fetch_shipping_quote")
+    def test_shipping_quote_is_simple_and_clean(self, mock_fetch_shipping_quote):
+        mock_fetch_shipping_quote.return_value = (
+            {
+                "shipping_cost": 19000,
+                "rate": {"courier": "JNE"},
+            },
+            None,
+        )
         payload = self.ask(
             "kalau ke kecamatan cilacap selatan kabupaten cilacap provinsi jawa tengah berapa ongkir nya?",
             history=[
@@ -115,6 +123,117 @@ class ResponseQualityRegressionTest(unittest.TestCase):
         self.assertEqual(updates.get("complaint"), "")
         self.assertEqual(updates.get("duration"), "")
 
+
+
+
+    def test_short_ack_after_product_does_not_repeat_vitality_claim(self):
+        payload = self.ask(
+            "oke",
+            history=[
+                {"role": "assistant", "content": "Harga Sukumba 1 box 175 ribu ya Kak. Kalau mau, Syifa bisa bantu order."},
+            ],
+            profile={"active_flow": "product", "last_question_id": "ask_product_info"},
+        )
+        content = self.reply_text(payload).lower()
+
+        self.assertEqual(payload["_meta"].get("agent"), "state_product_reaction")
+        self.assertIn("syifa bisa bantu", content)
+        self.assertNotIn("vitalitas", content)
+        self.assertNotIn("support stamina", content)
+
+    def test_short_ack_while_package_choice_reasks_package_options(self):
+        for message in ["oke", "iya", "siap"]:
+            with self.subTest(message=message):
+                payload = self.ask(
+                    message,
+                    history=[{"role": "assistant", "content": "Kakak mau pilih paket 1 box atau 2 box ya?"}],
+                    profile={
+                        "active_flow": "order",
+                        "pending_slot": "package_choice",
+                        "last_question_id": "ask_package_choice",
+                    },
+                )
+                content = self.reply_text(payload).lower()
+
+                self.assertEqual(payload["_meta"].get("agent"), "state_package_choice_prompt")
+                self.assertIn("1 box", content)
+                self.assertIn("2 box", content)
+                self.assertNotIn("vitalitas", content)
+
+    def test_short_yes_in_consultation_answers_yes_no_context(self):
+        payload = self.ask(
+            "iya",
+            history=[
+                {
+                    "role": "assistant",
+                    "content": "Saat keluhannya muncul, ada bengkak, kesemutan/kebas, nyeri tajam, atau sampai mengganggu jalan/duduk tidak Kak?",
+                }
+            ],
+            profile={
+                "active_flow": "consultation",
+                "pending_slot": "consultation_followup",
+                "last_question_id": "ask_pain_detail",
+                "complaint": "pegal linu",
+                "duration": "2 minggu",
+            },
+        )
+        content = self.reply_text(payload).lower()
+
+        self.assertEqual(payload["_meta"].get("agent"), "state_consultation_short_reply")
+        self.assertIn("salah satu tanda", content)
+        self.assertIn("bengkak", content)
+        self.assertNotIn("mau lanjut info produk", content)
+        self.assertNotIn("konsultasi dulu", content)
+
+
+    def test_common_customer_objections_get_cs_style_replies(self):
+        cases = [
+            ("mahal ya kak", ["syifa paham", "1 box", "2 box"], ["support stamina", "mau lanjut info produk"]),
+            ("takut penipuan kak", ["wajar", "cod", "bpom"], ["vitalitas", "konsultasi dulu"]),
+            ("belum ada uang kak nunggu gajian", ["jangan dipaksakan", "gajian", "syifa"], ["langsung order", "support stamina"]),
+            ("oke, nunggu gajian ya min", ["santai", "gajian", "syifa"], ["ceritakan", "keluhan", "konsultasi"]),
+            ("pas tanggal muda aja kak", ["santai", "siap", "syifa"], ["ceritakan", "konsultasi"]),
+            ("takut nggak cocok ada efek samping", ["wajar", "1 box", "aturan"], ["langsung beli", "vitalitas"]),
+        ]
+        history = [
+            {"role": "assistant", "content": "Harga Sukumba 1 box 175 ribu dan 2 box lebih hemat ya Kak."},
+        ]
+        profile = {"active_flow": "product", "last_question_id": "ask_product_info"}
+        for message, expected_parts, forbidden_parts in cases:
+            with self.subTest(message=message):
+                payload = self.ask(message, history=history, profile=profile)
+                content = self.reply_text(payload).lower()
+
+                self.assertEqual(payload["_meta"].get("agent"), "customer_objection_agent")
+                for part in expected_parts:
+                    self.assertIn(part, content)
+                for part in forbidden_parts:
+                    self.assertNotIn(part, content)
+
+    def test_delay_decision_objection_does_not_reuse_vitality_context(self):
+        history = [
+            {"role": "user", "content": "stamina pria menurun kak"},
+            {"role": "assistant", "content": "Untuk vitalitas pria yang sudah 1 minggu, bisa dibantu dari tidur cukup."},
+        ]
+        profile = {
+            "active_flow": "consultation",
+            "consultation_topic": "male_vitality",
+            "complaint": "vitalitas pria",
+            "duration": "1 minggu",
+            "pending_slot": "consultation_followup",
+        }
+        for message in ["okee nanti tanya istri dulu ya", "nanti ya kak, saya tanya istri dulu kak"]:
+            with self.subTest(message=message):
+                payload = self.ask(message, history=history, profile=profile)
+                content = self.reply_text(payload).lower()
+
+                self.assertEqual(payload["_meta"].get("agent"), "decision_delay_objection_agent")
+                self.assertIn("ngga apa-apa", content)
+                self.assertIn("didiskusikan", content)
+                self.assertIn("syifa", content)
+                self.assertNotIn("vitalitas", content)
+                self.assertNotIn("konsultasi", content)
+                self.assertNotIn("support stamina", content)
 
 
     def test_pain_correction_with_negated_vitality_stays_general_health(self):

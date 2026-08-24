@@ -13,9 +13,9 @@ def compact_text(raw_text):
 def detect_package_choice(raw_text):
     lower = compact_text(raw_text)
     lower = re.sub(r'\(?1\s*box\s*/\s*2\s*box\)?', '', lower)
-    if re.search(r'\b(?:2|dua)\s*(?:box|bok|paket)\b|\bpaket\s*(?:2|dua)\b|\b159(?:\.?000)?\b', lower):
+    if re.search(r'\b(?:2|dua)\s*(?:box|bok|paket)\b|\bpaket\s*(?:2|dua)\b|\b159(?:\.?000)?\b|\byang\s+(?:2|dua)\b|\b(?:2|dua)\s+(?:aja|saja)\b', lower):
         return '2 box', 'Rp 159.000'
-    if re.search(r'\b(?:1|satu)\s*(?:box|bok|paket)\b|\bpaket\s*(?:1|satu)\b|\b99(?:\.?000)?\b|\byang\s+satu\b|\bsatu\s+aja\b', lower):
+    if re.search(r'\b(?:1|satu)\s*(?:box|bok|paket)\b|\bpaket\s*(?:1|satu)\b|\b99(?:\.?000)?\b|\byang\s+(?:1|satu)\b|\b(?:1|satu)\s+(?:aja|saja)\b', lower):
         return '1 box', 'Rp 99.000'
     return None, None
 

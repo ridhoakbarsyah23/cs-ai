@@ -3,6 +3,8 @@
 import html
 import re
 
+from . import objection_service
+
 
 def compact_user_text(raw_text):
     lower = html.unescape(str(raw_text or '')).lower().strip()
@@ -44,6 +46,16 @@ def is_greeting_message(raw_text):
 def is_followup_reaction(raw_text):
     lower = compact_user_text(raw_text)
     return bool(re.search(r'\b(oiya|oh ya|serius|masa|bener|kok gitu|kenapa|gimana|gmn|gmna|bagaimana|maksudnya|lanjut|terus|solusi|saran)\b|cara\s+mengatasi', lower))
+
+
+def decision_delay_objection_reply(raw_text):
+    lower = compact_user_text(raw_text)
+    return objection_service.decision_delay_objection_reply(lower, raw_text)
+
+
+def customer_objection_reply(raw_text, history=None, profile=None):
+    lower = compact_user_text(raw_text)
+    return objection_service.customer_objection_reply(lower, raw_text, history, profile)
 
 
 def is_clear_closing(raw_text):

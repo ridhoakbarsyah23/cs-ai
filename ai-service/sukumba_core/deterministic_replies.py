@@ -3,6 +3,7 @@
 import html
 import re
 
+from . import order_intent_service
 from .product_helpers import (
     age_eligibility_reply,
     health_safety_reply,
@@ -129,16 +130,13 @@ def deterministic_order_reply(
     history=None,
     order_interest_renderer=None,
 ):
-    lower = html.unescape(str(raw_text or '')).lower().strip()
-    if re.search(r'\bcara\s+(beli|pesan|pesen|order|pemesanan)\b|\b(beli|pesan|pesen|order|pemesanan)\s+(gimana|bagaimana|gmn|gmna|caranya)\b', lower):
-        return order_form_renderer(
-            "Bisa Kak, cara ordernya mudah ya. Pilih paket 1 box/2 box, isi nama, HP, alamat lengkap, lalu pilih COD atau transfer. CS Syifa bantu cek total, ongkir, dan proses pesanannya."
-        )
-    if re.search(r'\b(mau|mo|ingin|pengen|jadi|lanjut|gas|langsung)\s+(pesan|pesen|order|beli)\b|\b(order|pesan|pesen|beli)\s+sekarang\b', lower):
-        if order_interest_renderer:
-            return order_interest_renderer(raw_text)
-        return order_form_renderer("Siap Kak, CS Syifa bantu proses ordernya ya. Boleh lengkapi data berikut.")
-    return order_form_renderer("Baik Kak, CS Syifa bantu pemesanan ya. Boleh lengkapi data berikut.")
+    return order_intent_service.deterministic_order_reply(
+        raw_text,
+        order_form_renderer,
+        profile,
+        history,
+        order_interest_renderer,
+    )
 
 
 def deterministic_product_reply(raw_text, deps, profile=None, history=None):

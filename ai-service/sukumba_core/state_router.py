@@ -9,6 +9,27 @@ from dataclasses import dataclass
 from typing import Callable
 
 from .patterns import CONSULT_QUESTION_IDS
+from . import short_reply_service
+
+
+SHORT_ACK_WORDS = short_reply_service.SHORT_ACK_WORDS
+SHORT_YES_WORDS = short_reply_service.SHORT_YES_WORDS
+
+
+def _last_assistant_text(history):
+    return short_reply_service.last_assistant_text(history)
+
+
+def _package_choice_prompt():
+    return short_reply_service.package_choice_prompt()
+
+
+def _payment_choice_prompt():
+    return short_reply_service.payment_choice_prompt()
+
+
+def _consultation_short_reply(lower, state, history):
+    return short_reply_service.consultation_short_reply(lower, state, history)
 
 
 @dataclass(frozen=True)
@@ -110,14 +131,29 @@ def route_state_precheck(msg, history, cfg=None, profile=None, knowledge_context
             }}
         )
 
-    if state.get('pending_slot') == 'package_choice' and lower in {'boleh', 'boleh kak', 'ok', 'oke', 'iya', 'ya', 'lanjut', 'siap'}:
+    if state.get('pending_slot') == 'payment_method' and short_reply_service.is_order_short_reply(lower):
         return (
-            deps.package_recommendation_reply(msg, profile, history),
-            'product_info',
-            'state_package_recommendation_accept',
+            _payment_choice_prompt(),
+            'order',
+            'state_payment_method_prompt',
             {'profile_updates': {
-                'active_flow': 'product',
-                'active_stage': 'recommending_package',
+                'active_flow': 'order',
+                'active_stage': 'payment_method',
+                'last_question_id': 'ask_payment_method',
+                'pending_slot': 'payment_method',
+                'last_offer_type': 'payment_method',
+                'state_confidence': 'high',
+            }}
+        )
+
+    if state.get('pending_slot') == 'package_choice' and short_reply_service.is_order_short_reply(lower):
+        return (
+            _package_choice_prompt(),
+            'order',
+            'state_package_choice_prompt',
+            {'profile_updates': {
+                'active_flow': 'order',
+                'active_stage': 'package_choice',
                 'last_question_id': 'ask_package_choice',
                 'pending_slot': 'package_choice',
                 'last_offer_type': 'order',
@@ -236,8 +272,51 @@ def route_state_precheck(msg, history, cfg=None, profile=None, knowledge_context
                 {'profile_updates': deps.product_context_updates('high')}
             )
         if question_id in CONSULT_QUESTION_IDS or active_flow == 'consultation':
+            reply = _consultation_short_reply(lower, state, history)
+            if reply:
+                return (
+                    reply,
+                    'male_health',
+                    'state_consultation_short_reply',
+                    {'profile_updates': {
+                        'active_flow': 'consultation',
+                        'active_stage': state.get('active_stage') or 'consultation_followup',
+                        'last_question_id': question_id or 'ask_followup_detail',
+                        'pending_slot': state.get('pending_slot') or 'consultation_followup',
+                        'last_offer_type': 'consultation',
+                        'state_confidence': 'high',
+                    }}
+                )
             return None
         if question_id.startswith('ask_order_') or state.get('last_offer_type') == 'order':
+            if question_id == 'ask_package_choice' or state.get('pending_slot') == 'package_choice':
+                return (
+                    _package_choice_prompt(),
+                    'order',
+                    'state_package_choice_prompt',
+                    {'profile_updates': {
+                        'active_flow': 'order',
+                        'active_stage': 'package_choice',
+                        'last_question_id': 'ask_package_choice',
+                        'pending_slot': 'package_choice',
+                        'last_offer_type': 'order',
+                        'state_confidence': 'high',
+                    }}
+                )
+            if question_id == 'ask_payment_method' or state.get('pending_slot') in {'payment_method', 'order_payment'}:
+                return (
+                    _payment_choice_prompt(),
+                    'order',
+                    'state_payment_method_prompt',
+                    {'profile_updates': {
+                        'active_flow': 'order',
+                        'active_stage': 'payment_method',
+                        'last_question_id': 'ask_payment_method',
+                        'pending_slot': 'payment_method',
+                        'last_offer_type': 'payment_method',
+                        'state_confidence': 'high',
+                    }}
+                )
             return None
         if deps.is_followup_reaction(lower):
             return (

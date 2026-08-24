@@ -31,6 +31,8 @@ class ChatPipelineDeps:
     is_conversation_wrap_up: Callable
     conversation_wrap_up_reply: Callable
     is_clear_closing: Callable
+    decision_delay_objection_reply: Callable
+    customer_objection_reply: Callable
     contextual_price_reply: Callable
     product_context_updates: Callable
     update_memory_summary: Callable
@@ -124,6 +126,70 @@ def handle_test_probe(context, deps):
     )
 
 
+def handle_customer_objection(context, deps):
+    reply = deps.customer_objection_reply(
+        context.raw_content, context.history, context.profile
+    )
+    if not reply:
+        return None
+    updates = {
+        "active_flow": context.profile.get("active_flow") or "follow_up",
+        "active_stage": "customer_objection",
+        "last_question_id": "none",
+        "pending_slot": "none",
+        "last_offer_type": "soft_follow_up",
+        "state_confidence": "high",
+        "objection": "sales_objection",
+    }
+    summary = deps.update_memory_summary(
+        context.existing_summary,
+        context.raw_content,
+        reply,
+        updates,
+        "conversation",
+        "customer_objection_agent",
+        context.settings,
+    )
+    return _result(
+        reply=reply,
+        intent="conversation",
+        agent="customer_objection_agent",
+        profile_updates=updates,
+        summary=summary,
+    )
+
+
+def handle_decision_delay_objection(context, deps):
+    reply = deps.decision_delay_objection_reply(context.raw_content)
+    if not reply:
+        return None
+    updates = {
+        "active_flow": "follow_up",
+        "active_stage": "customer_delaying_decision",
+        "last_question_id": "none",
+        "pending_slot": "none",
+        "last_offer_type": "soft_follow_up",
+        "state_confidence": "high",
+        "objection": "delay_decision",
+    }
+    summary = deps.update_memory_summary(
+        context.existing_summary,
+        context.raw_content,
+        reply,
+        updates,
+        "conversation",
+        "decision_delay_objection_agent",
+        context.settings,
+    )
+    return _result(
+        reply=reply,
+        intent="conversation",
+        agent="decision_delay_objection_agent",
+        profile_updates=updates,
+        summary=summary,
+    )
+
+
 def handle_wrap_up(context, deps):
     if not deps.is_conversation_wrap_up(
         context.raw_content, context.history, context.profile
@@ -143,6 +209,47 @@ def handle_wrap_up(context, deps):
             'state_confidence': 'high',
         },
         summary=context.existing_summary,
+    )
+
+
+def handle_multi_intent_priority(context, deps):
+    if not deps.is_high_priority_product_request(context.raw_content):
+        return None
+
+    template = deps.syifa_template_router(
+        context.raw_content, context.history, context.profile
+    )
+    if not template:
+        return None
+
+    reply, intent, agent, updates = template
+    if agent != 'syifa_multi_intent_template':
+        return None
+    if not isinstance(updates, dict):
+        updates = deps.product_context_updates('high')
+
+    reply = deps.guard_reply(reply, intent)
+    reply = deps.avoid_unsupported_duration_reply(
+        reply, context.raw_content, context.profile, context.history
+    )
+    reply = deps.anti_repeat_question_reply(
+        reply, context.raw_content, context.profile, context.history
+    )
+    summary = deps.update_memory_summary(
+        context.existing_summary,
+        context.raw_content,
+        reply,
+        updates,
+        intent,
+        agent,
+        context.settings,
+    )
+    return _result(
+        reply=reply,
+        intent=intent,
+        agent=agent,
+        profile_updates=updates,
+        summary=summary,
     )
 
 
@@ -430,11 +537,17 @@ def run_chat_pipeline(context, deps):
     if deps.is_greeting_message(context.raw_content):
         return handle_orchestrator(context, deps)
 
+    multi_intent_result = handle_multi_intent_priority(context, deps)
+    if multi_intent_result:
+        return multi_intent_result
+
     order_result = deps.route_order(context)
     if order_result:
         return order_result
 
     handlers_rest = (
+        handle_customer_objection,
+        handle_decision_delay_objection,
         handle_wrap_up,
         handle_product_priority,
     )

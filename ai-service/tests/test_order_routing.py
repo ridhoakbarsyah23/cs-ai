@@ -60,6 +60,19 @@ class OrderRoutingRegressionTest(unittest.TestCase):
                 self.assertIn("Paket: 1 box / 2 box", content)
                 self.assertIn("Keluhan:", content)
 
+    def test_order_how_to_with_nya_goes_to_order_form(self):
+        for message in ["terus cara ordernya gimana?", "cara pesannya gimana kak?"]:
+            with self.subTest(message=message):
+                payload = self.ask(message)
+                content = payload["choices"][0]["message"]["content"]
+
+                self.assertEqual(payload["_meta"]["intent"], "order")
+                self.assertTrue(payload["_meta"].get("start_order"))
+                self.assertIn("cara ordernya mudah", content)
+                self.assertIn("Nama:", content)
+                self.assertIn("Pembayaran: COD/TRF", content)
+                self.assertNotIn("support stamina", content.lower())
+
     def test_package_and_payment_order_goes_straight_to_form(self):
         cases = [
             ("mau order 1 box COD", "1 box", "COD"),
@@ -126,7 +139,8 @@ Provinsi: DKI Jakarta"""
         self.assertIn("KONFIRMASI PESANAN", content)
         self.assertIn("**Nama** : Agus Harimurti Yudhoyono", content)
         self.assertIn("**Total**", content)
-        self.assertIn("Dihitung setelah alamat dikonfirmasi", content)
+        self.assertIn("Total belum termasuk ongkir", content)
+        self.assertIn("setelah alamat dikonfirmasi", content)
         self.assertIn("balas **Konfirmasi** atau **Setuju**", content)
 
         profile = dict(meta["profile_updates"])
@@ -334,7 +348,7 @@ class GreetingRoutingRegressionTest(unittest.TestCase):
 
     def assert_human_greeting(self, content, opening="Halo Kak, salam kenal ini dengan CS Syifa."):
         self.assertIn(opening, content)
-        self.assertIn("Ada yang bisa saya bantu?", content)
+        self.assertIn("Ada keluhan yang bisa Syifa bantu hari ini?", content)
         self.assertNotIn("PROMO", content)
         self.assertNotIn("Alamat Jalan:", content)
         self.assertNotIn("Pembayaran: COD/TRF", content)
@@ -489,6 +503,30 @@ class ProductInfoRoutingRegressionTest(unittest.TestCase):
         self.assertIn("mendukung kenyamanan sendi", content)
         self.assertIn("mendukung stamina tubuh", content)
         self.assertNotIn("mau info manfaat", content.lower())
+
+    def test_benefit_and_order_how_to_question_answers_both(self):
+        payload = self.ask("manfaatnya apa kak terus cara ordernya gimana?")
+        content = payload["choices"][0]["message"]["content"]
+
+        self.assertIn("Manfaat Sukumba", content)
+        self.assertIn("Cara ordernya mudah", content)
+        self.assertIn("pilih paket 1 box atau 2 box", content)
+
+    def test_price_and_cod_question_answers_both(self):
+        payload = self.ask("harga berapa dan bisa COD kak?")
+        content = payload["choices"][0]["message"]["content"]
+
+        self.assertIn("Rp 99.000", content)
+        self.assertIn("Rp 159.000", content)
+        self.assertIn("COD bisa", content)
+
+    def test_safety_and_order_question_answers_safety_first_then_order(self):
+        payload = self.ask("aman buat diabetes nggak terus kalau order gimana?")
+        content = payload["choices"][0]["message"]["content"]
+
+        self.assertIn("diabetes", content.lower())
+        self.assertIn("lebih hati-hati", content.lower())
+        self.assertIn("Cara ordernya mudah", content)
 
 
 class OrderHelperRegressionTest(unittest.TestCase):

@@ -57,8 +57,8 @@ ORDER_PATTERNS = [
     r'\bmau\s+(beli|pesan|pesen|order)\b', r'\bjadi\s+(beli|pesan|pesen|order)\b',
     r'\blangsung\s+(beli|pesan|pesen|order|checkout|co)\b',
     r'\bambil\s+\d+\s*(box|botol|pcs)?\b', r'\border\s+sekarang\b',
-    r'\bcara\s+(beli|pesan|pesen|order|pemesanan)\b',
-    r'\b(beli|pesan|pesen|order|pemesanan)\s+(gimana|bagaimana|gmn|gmna|caranya)\b',
+    r'\bcara\s+(beli|pesan|pesen|order|pemesanan)(?:nya)?\b',
+    r'\b(beli|pesan|pesen|order|pemesanan)(?:nya)?\s+(gimana|bagaimana|gmn|gmna|caranya)\b',
 ]
 
 RED_FLAG_PATTERNS = [

@@ -194,8 +194,8 @@ def is_explicit_order_request(text):
         or re.search(r'\blangsung\s+(beli|pesan|pesen|order|checkout|co)\b', lower)
         or re.search(r'\b(ya|iya|ok|oke|baik|siap)\s+(beli|pesan|pesen|order)\b', lower)
         or re.search(r'\b(order|pesan|beli)\s+sekarang\b', lower)
-        or re.search(r'\bcara\s+(beli|pesan|pesen|order|pemesanan)\b', lower)
-        or re.search(r'\b(beli|pesan|pesen|order|pemesanan)\s+(gimana|bagaimana|gmn|gmna|caranya)\b', lower)
+        or re.search(r'\bcara\s+(beli|pesan|pesen|order|pemesanan)(?:nya)?\b', lower)
+        or re.search(r'\b(beli|pesan|pesen|order|pemesanan)(?:nya)?\s+(gimana|bagaimana|gmn|gmna|caranya)\b', lower)
         or re.search(r'\bambil\s+\d+\s*(box|botol|pcs)?\b', lower)
         or re.search(r'\b(cod|transfer|tf)\b.*\b(bisa|mau|order|pesan|beli)\b', lower)
     )
@@ -320,6 +320,14 @@ def is_followup_reaction(raw_text):
 
 def is_clear_closing(raw_text):
     return conversation_helpers.is_clear_closing(raw_text)
+
+def decision_delay_objection_reply(raw_text):
+    return conversation_helpers.decision_delay_objection_reply(raw_text)
+
+
+def customer_objection_reply(raw_text, history=None, profile=None):
+    return conversation_helpers.customer_objection_reply(raw_text, history, profile)
+
 
 def is_conversation_wrap_up(raw_text, history=None, profile=None):
     return conversation_helpers.is_conversation_wrap_up(raw_text, history, profile, is_waiting_for_shipping_location)
@@ -559,8 +567,7 @@ def triage_choice_reply():
 
 def product_reaction_reply():
     return (
-        "Iya Kak, Sukumba memang diarahkan untuk support stamina dan vitalitas secara natural. "
-        "Kalau Kakak mau coba, saya bisa bantu pilihkan paket yang pas atau langsung bantu pemesanan."
+        "Siap Kak. Kalau Kakak mau lanjut, Syifa bisa bantu pilihkan paket yang pas atau bantu pemesanannya ya."
     )
 
 dynamic_templates = DynamicTemplateStore(
@@ -845,6 +852,10 @@ def avoid_unsupported_duration_reply(reply, raw_text, profile=None, history=None
 
 def anti_repeat_question_reply(reply, raw_text, profile=None, history=None):
     qid = infer_question_id_from_reply(reply)
+    lower_raw = compact_user_text(raw_text)
+    lower_reply = str(reply or '').lower()
+    if lower_raw in {'ya', 'iya', 'betul', 'benar', 'bener'} and 'salah satu tanda' in lower_reply:
+        return reply
     if qid == 'none':
         return reply
     last_qid = _last_question_id_from_context(profile, history)
@@ -1864,6 +1875,8 @@ def chat_pipeline_deps():
         is_conversation_wrap_up=is_conversation_wrap_up,
         conversation_wrap_up_reply=conversation_wrap_up_reply,
         is_clear_closing=is_clear_closing,
+        decision_delay_objection_reply=decision_delay_objection_reply,
+        customer_objection_reply=customer_objection_reply,
         contextual_price_reply=contextual_price_reply,
         product_context_updates=product_context_updates,
         update_memory_summary=update_memory_summary,

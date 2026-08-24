@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Callable
 
-from . import consultation_replies
+from . import consultation_intent_service, consultation_replies, multi_intent_service, order_intent_service, product_intent_service
 from .product_helpers import age_eligibility_reply, health_safety_reply, is_age_eligibility_question, is_health_safety_question, is_specific_box_price_question, is_testimonial_request
 
 
@@ -47,7 +47,7 @@ def _side_effect_reply():
 
 
 def _is_side_effect_question(text):
-    return bool(re.search(r'\b(efek\s+samping(nya)?|ada\s+efek|bahaya|reaksi\s+(setelah|habis)\s+(minum|konsumsi)|alergi)\b', text))
+    return product_intent_service.is_side_effect_question(text)
 
 
 def _benefit_composition_reply():
@@ -163,23 +163,88 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
 
     state = deps.build_conversation_state(profile, history or [])
 
-    wants_benefit = bool(re.search(r'\b(manfaat(nya)?|khasiat(nya)?|buat\s+apa|fungsi(nya)?|kegunaan(nya)?)\b', lower))
-    wants_composition = bool(re.search(r'\b(komposisi(nya)?|kandungan(nya)?|bahan(nya)?|terbuat\s+dari)\b', lower))
-    wants_price = bool(re.search(r'\b(harga|promo|berapa\s+harg|paket|diskon|price)\b', lower))
-    wants_halal = bool(re.search(r'\b(halal|haram|mui|sertifikat\s+halal|label\s+halal)\b', lower))
-    wants_side_effect = _is_side_effect_question(lower)
-    wants_age_eligibility = is_age_eligibility_question(lower)
-    wants_health_safety = is_health_safety_question(lower) and not wants_age_eligibility and not wants_side_effect
-    wants_bpom = bool(re.search(r'\b(bpom|aman|legal|izin|terdaftar)\b', lower)) and not wants_side_effect and not wants_health_safety
-    wants_dosage = deps.is_dosage_question(lower)
-    wants_consumption = deps.is_consumption_question(lower) and not wants_dosage
-    wants_shipping_cost = bool(re.search(r'(ongkir(?:nya)?|ongkos +kirim|biaya +kirim)', lower))
-    wants_courier = bool(re.search(r'\b(kurir(?:nya)?|ekspedisi(?:nya)?|jasa\s+(?:kirim|pengiriman)|pengiriman\s+(?:apa|pakai\s+apa)|jne|jnt|j&t|sicepat|anteraja)\b', lower))
-    wants_shipping_estimate = bool(
-        re.search(r'\b(berapa\s+lama|estimasi|kapan.{0,30}sampai|sampai\s+berapa\s+hari|lama\s+pengiriman|pengiriman\s+berapa\s+hari|dikirim|sampainya)\b', lower)
-        and re.search(r'\b(kirim|pengiriman|sampai|paket|barang|pesanan|dikirim)\b', lower)
-    )
-    wants_testimony = is_testimonial_request(lower)
+    topics = product_intent_service.detect_product_topics(lower)
+    wants_benefit = topics['benefit']
+    wants_composition = topics['composition']
+    wants_price = topics['price']
+    wants_halal = topics['halal']
+    wants_side_effect = topics['side_effect']
+    wants_age_eligibility = topics['age_eligibility']
+    wants_health_safety = topics['health_safety']
+    wants_bpom = topics['bpom']
+    wants_dosage = topics['dosage']
+    wants_consumption = topics['consumption']
+    wants_shipping_cost = topics['shipping_cost']
+    wants_courier = topics['courier']
+    wants_shipping_estimate = topics['shipping_estimate']
+    wants_testimony = topics['testimony']
+
+    order_route = order_intent_service.detect_order_route(lower)
+    multi_intent = multi_intent_service.detect_multi_intent(lower, topics, order_route)
+    if multi_intent['is_multi_intent']:
+        parts = []
+        if wants_health_safety:
+            parts.append(('health_safety', health_safety_reply(raw_text)))
+        if wants_age_eligibility:
+            parts.append(('age_eligibility', age_eligibility_reply(raw_text)))
+        if wants_side_effect:
+            parts.append(('side_effect', _side_effect_reply()))
+        if wants_benefit:
+            parts.append(('benefit', _benefit_reply()))
+        if wants_composition:
+            parts.append(('composition', deps.template_komposisi()))
+        if wants_halal:
+            parts.append(('halal', deps.template_halal_info()))
+        if wants_bpom:
+            parts.append(('bpom', deps.template_bpom_safe()))
+        if wants_price:
+            parts.append(('price', deps.template_promo_sukumba()))
+        if wants_dosage:
+            parts.append(('dosage', deps.template_aturan_minum()))
+        if wants_consumption:
+            parts.append(('consumption', deps.template_cara_konsumsi()))
+        if wants_shipping_cost:
+            parts.append(('shipping_cost', deps.template_ongkir_info()))
+        if wants_courier:
+            parts.append(('courier', deps.template_kurir_info()))
+        if wants_shipping_estimate:
+            parts.append(('shipping_estimate', deps.template_estimasi_pengiriman()))
+        if wants_testimony:
+            parts.append(('testimony', deps.template_testimoni_offer()))
+
+        if order_route.get('route_type') == 'package_choice':
+            parts.append(('order', deps.package_choice_reply(raw_text)))
+            updates = {
+                'start_order': True,
+                'order_prefill': deps.order_prefill_for_choice(raw_text, order_route.get('payment') or ''),
+                'active_flow': 'order',
+                'active_stage': 'awaiting_order_form',
+                'last_question_id': 'ask_order_form',
+                'pending_slot': 'order_form',
+                'last_offer_type': 'order_form',
+                'state_confidence': 'high',
+            }
+        else:
+            order_summary = multi_intent_service.order_summary_for_multi_intent(
+                order_route, multi_intent.get('payment') or ''
+            )
+            if order_summary:
+                parts.append(('order', order_summary))
+            updates = {
+                'active_flow': 'order' if order_route.get('route_type') or multi_intent.get('payment') else 'product',
+                'active_stage': 'package_choice' if order_route.get('route_type') else 'payment_info',
+                'last_question_id': 'ask_package_choice' if order_route.get('route_type') else 'payment_info',
+                'pending_slot': 'package_choice' if order_route.get('route_type') else 'none',
+                'last_offer_type': 'order' if order_route.get('route_type') else 'payment_info',
+                'state_confidence': 'high',
+            }
+
+        return (
+            _combined_topic_reply(parts),
+            'product_safety' if multi_intent.get('has_safety') else 'product_info',
+            'syifa_multi_intent_template',
+            updates,
+        )
 
     if deps.is_payment_method_question(lower):
         return (
@@ -209,11 +274,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             deps.product_context_updates('high')
         )
 
-    topic_count = sum(bool(x) for x in [
-        wants_health_safety, wants_age_eligibility, wants_side_effect, wants_benefit, wants_composition, wants_price, wants_halal, wants_bpom,
-        wants_dosage, wants_consumption, wants_shipping_cost, wants_courier,
-        wants_shipping_estimate, wants_testimony,
-    ])
+    topic_count = product_intent_service.count_product_topics(topics)
     if topic_count >= 2:
         parts = []
         if wants_health_safety:
@@ -314,18 +375,14 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             deps.product_context_updates('high')
         )
 
-    has_package_payment = re.search(r'\b(cod|tf|transfer|bayar\s+di\s+tempat)\b', lower)
-    has_order_signal = re.search(r'\b(order|pesan|pesen|beli|ambil|mau|pilih|checkout|co)\b', lower)
-    is_bare_package_choice = re.fullmatch(r'(?:yang\s+)?(?:1|satu|2|dua)\s*(?:box|bok|paket)?(?:\s*(?:aja|saja))?', lower)
-    if deps.is_package_choice_request(lower) and (has_package_payment or has_order_signal or is_bare_package_choice):
-        payment = 'COD' if re.search(r'\b(cod|bayar\s+di\s+tempat)\b', lower) else ('TRF' if re.search(r'\b(tf|transfer)\b', lower) else '')
+    if order_route.get('route_type') == 'package_choice':
         return (
             deps.package_choice_reply(raw_text),
             'order',
             'syifa_package_choice_template',
             {
                 'start_order': True,
-                'order_prefill': deps.order_prefill_for_choice(raw_text, payment),
+                'order_prefill': deps.order_prefill_for_choice(raw_text, order_route.get('payment') or ''),
                 'active_flow': 'order',
                 'active_stage': 'awaiting_order_form',
                 'last_question_id': 'ask_order_form',
@@ -374,7 +431,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             deps.product_context_updates('high')
         )
 
-    if re.search(r'\b(order|pesan|pesen|beli|mau\s+ambil|ambil\s+\d+|checkout|co)\b', lower):
+    if order_route.get('route_type') == 'order_step':
         return (
             deps.deterministic_order_reply(raw_text, profile, history),
             'order',
@@ -489,27 +546,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             deps.product_context_updates('high')
         )
 
-    negated_male_vitality = bool(re.search(
-        r'\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:ke\s+)?(?:arah\s+)?(?:masalah\s+)?(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b|'
-        r'\b(?:sendi|otot|pegal|pegel|linu|nyeri|sakit|lutut|kaki|pinggang|punggung|bahu)\b.{0,60}\b(?:bukan|tidak|tdk|gak|ga|nggak|ngga|enggak|engga)\s+(?:vitalitas|stamina\s+(?:pria|hubungan|ranjang)|ereksi|gairah|libido|cepat\s+keluar|ejakulasi)\b',
-        lower,
-    ))
-    explicit_nerve_pain = bool(re.search(
-        r'\bsaraf\s+(?:ke)?jepit\b|\bsaraf\s+terjepit\b',
-        lower,
-    ))
-
-    if (
-        re.search(
-        r'\b(cepat\s+keluar|cepet\s+keluar|ejakulasi|ereksi|kurang\s+keras|gak\s+keras|ga\s+keras|tidak\s+keras|'
-        r'burung|mr\s*p|alat\s+vital|loyo|letoy|stamina\s+(pria|hubungan|ranjang)|'
-        r'kurang\s+bergairah|gairah|libido|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng)\b',
-        lower
-        )
-        and not negated_male_vitality
-        and not explicit_nerve_pain
-        and not re.search(r'\b\d{1,2}\s*(tahun|th|thn|hari|minggu|bulan)?\b', lower)
-    ):
+    if consultation_intent_service.is_male_vitality_detail_request(lower):
         return (
             consultation_replies.male_vitality_opening_reply(raw_text),
             'male_health',
@@ -524,12 +561,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             }
         )
 
-    if (
-        re.search(r'\b(vitalitas|stamina\s+(pria|hubungan|ranjang)|kurang\s+greng|kurang\s+joss|kurang\s+jos|kurang\s+mantap|kurang\s+perkasa|nggak\s+greng|gak\s+greng|ga\s+greng)\b', lower)
-        and not negated_male_vitality
-        and not explicit_nerve_pain
-        and not re.search(r'\b\d{1,2}\s*(tahun|th|thn|hari|minggu|bulan)?\b', lower)
-    ):
+    if consultation_intent_service.is_male_vitality_broad_request(lower):
         return (
             consultation_replies.male_vitality_opening_reply(raw_text),
             'male_health',
@@ -544,16 +576,8 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             }
         )
 
-    has_pain_product_context = bool(re.search(
-        r'\b(sukumba|produk|manfaat|khasiat|fungsi|kegunaan|buat\s+apa|bisa\s+untuk|cocok\s+untuk|bagus\s+untuk)\b',
-        lower
-    ))
-    pain_or_location_signal = bool(re.search(
-        r'\b(nyeri|sendi|otot|pegal|linu|ngilu|kaku|kram|keram|ketarik|tertarik|kesemutan|kebas|saraf\s+(?:ke)?jepit|saraf\s+terjepit|bengkak|tulang|badan\s+sakit|'
-        r'kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki)\b|'
-        r'\b(?:bagian|di\s*bagian|dibagian)\s+(?:kaki|lutut|betis|paha|pinggang|punggung|bahu|tangan|telapak\s+kaki)\b',
-        lower
-    ))
+    has_pain_product_context = consultation_intent_service.has_pain_product_context(lower)
+    pain_or_location_signal = consultation_intent_service.has_pain_signal(lower)
     if pain_or_location_signal:
         if (
             state.get('active_flow') == 'consultation'
@@ -569,40 +593,20 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             and not has_pain_product_context
         ):
             return None
-        location = ''
-        for label, pattern in [
-            ('telapak kaki', r'\btelapak\s+kaki\b'),
-            ('kaki', r'\bkaki\b'),
-            ('lutut', r'\blutut\b'),
-            ('betis', r'\bbetis\b'),
-            ('paha', r'\bpaha\b'),
-            ('pinggang', r'\bpinggang\b'),
-            ('punggung', r'\bpunggung\b'),
-            ('bahu', r'\bbahu\b'),
-            ('tangan', r'\btangan\b'),
-            ('sendi', r'\bsendi\b'),
-            ('otot', r'\botot\b'),
-        ]:
-            if re.search(pattern, lower):
-                location = label
-                break
+        location = consultation_intent_service.pain_location(lower)
         if (
             state.get('active_flow') == 'consultation'
             and state.get('pending_slot') == 'pain_detail'
             and re.search(r'\b(kesemutan|kebas|baal|bengkak|nyeri\s+tajam|menusuk|sulit\s+jalan|susah\s+jalan|mengganggu\s+jalan|mengganggu\s+duduk)\b', lower)
         ):
             return None
-        has_duration_or_trigger = bool(re.search(
-            r'\b(?:\d{1,2}|satu|se|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|dua\s+belas|tiga\s+belas|empat\s+belas|lima\s+belas)\s*(hari|minggu|mingguan|bulan|bulanan|tahun|thn|th)\b|'
-            r'\b(habis|setelah|sesudah|abis|aktivitas|aktifitas|kerja|jalan|berdiri|duduk|bangun\s+tidur|pagi|seharian|sepanjang\s+hari|terus|hilang\s+timbul)\b',
-            lower
-        ))
+        has_duration_or_trigger = consultation_intent_service.has_duration_or_trigger(lower)
         has_active_pain_context = (
             state.get('active_flow') == 'consultation'
             and state.get('pending_slot') in {'pain_detail', 'age_duration', 'risk_factors', 'education_offer'}
         )
         detailed_reply = _detailed_pain_reply(lower, location)
-        has_red_flag_detail = bool(re.search(r'\b(bengkak|membengkak|benjol|kesemutan|kebas|baal|mati\s+rasa)\b', lower))
+        has_red_flag_detail = consultation_intent_service.has_pain_red_flag_detail(lower)
         if detailed_reply and has_red_flag_detail and (location or has_active_pain_context or has_duration_or_trigger):
             return (
                 detailed_reply,
@@ -641,10 +645,7 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
         )
 
 
-    if (
-        re.search(r'\b(lemas|kurang\s+tenaga|stamina\s+(turun|drop)|badan\s+lemas)\b', lower)
-        and not re.search(r'\b\d{1,2}\s*(tahun|th|thn|hari|minggu|bulan)?\b', lower)
-    ):
+    if consultation_intent_service.is_general_stamina_request(lower):
         return (
             consultation_replies.general_sukumba_consult_reply({}, 'stamina', raw_text),
             'male_health',

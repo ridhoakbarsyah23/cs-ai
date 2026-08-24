@@ -8,7 +8,7 @@ own long message bodies.
 import re
 
 
-PROMO_GREETING_BODY = """Kakak bisa otomatis mendapatkan PROMO kami jika melengkapi data di bawah ini ya.
+PROMO_GREETING_BODY = """Buat dapetin PROMO khusus hari ini, Kakak boleh langsung isi data pengirimannya di bawah ini ya 👇
 
 Nama:
 Alamat Jalan:
@@ -24,15 +24,13 @@ Paket (1 box/2 box):
 No. Hp:
 Pembayaran: COD/TRF
 
-Cukup klik iklan 1 kali saja ya Kak, agar tidak terjadi error/double data.
-
-Kalau boleh tahu, keluhan Kakak apa ya?..."""
+Sambil nunggu Syifa hitungin total sama ongkirnya, kalau boleh tahu Kakak ada keluhan apa nih sebelumnya? 😊"""
 
 
 def promo_greeting_opening(raw_text):
     if re.search(r'assalamu?alaikum|assalamualaikum', str(raw_text or ''), re.IGNORECASE):
-        return "Waalaikumsalam Kak, salam kenal ini dengan CS Syifa."
-    return "Hallo Kak, salam kenal ini dengan CS Syifa."
+        return "Waalaikumsalam Kak, salam kenal ini dengan CS Syifa. 👋"
+    return "Halo Kak, salam kenal ini dengan CS Syifa. 👋"
 
 
 def promo_greeting_form(raw_text=''):
@@ -42,19 +40,19 @@ def promo_greeting_form(raw_text=''):
 def greeting(raw_text, greeting_label):
     label = str(greeting_label or 'Halo').strip().lower()
     if label == 'salam':
-        opening = "Waalaikumsalam Kak, salam kenal ini dengan CS Syifa."
+        opening = "Waalaikumsalam Kak, salam kenal ini dengan CS Syifa. 👋"
     elif label == 'pagi':
-        opening = "Pagi Kak, salam kenal ini dengan CS Syifa."
+        opening = "Pagi Kak, salam kenal ini dengan CS Syifa. 👋"
     elif label == 'siang':
-        opening = "Siang Kak, salam kenal ini dengan CS Syifa."
+        opening = "Siang Kak, salam kenal ini dengan CS Syifa. 👋"
     elif label == 'sore':
-        opening = "Sore Kak, salam kenal ini dengan CS Syifa."
+        opening = "Sore Kak, salam kenal ini dengan CS Syifa. 👋"
     elif label == 'malam':
-        opening = "Malam Kak, salam kenal ini dengan CS Syifa."
+        opening = "Malam Kak, salam kenal ini dengan CS Syifa. 👋"
     else:
-        opening = "Halo Kak, salam kenal ini dengan CS Syifa."
+        opening = "Halo Kak, salam kenal ini dengan CS Syifa. 👋"
 
-    return f"{opening} Ada yang bisa saya bantu?"
+    return f"{opening} Ada keluhan yang bisa Syifa bantu hari ini?"
 
 
 def ask_complaint_general():
@@ -106,8 +104,9 @@ def ask_ever_consumed():
 
 
 def order_form(intro=None):
+    prefix = intro if intro else "Siap Kak, biar cepat diproses boleh isi datanya di bawah ini ya 👇"
     return (
-        "Baik Kak, untuk order silakan lengkapi datanya ya.\n\n"
+        f"{prefix}\n\n"
         "Nama:\n"
         "Alamat Jalan:\n"
         "Patokan:\n"
@@ -119,9 +118,8 @@ def order_form(intro=None):
         "Provinsi:\n\n"
         "No. Hp:\n"
         "Pembayaran: COD/TRF\n"
-        "Paket: 1 box / 2 box\n"
-        "Keluhan:\n\n"
-        "Terima kasih."
+        "Paket: 1 box / 2 box\n\n"
+        "Nanti Syifa bantu totalin sekalian sama ongkirnya ya Kak 😊"
     )
 
 
@@ -145,23 +143,18 @@ def cod_1_box():
 
 def empathy_reply():
     return (
-        "Baik Kak, saya bisa memahami keluhan yang Kakak alami.\n\n"
-        "Saya doakan semoga ini bisa menjadi ikhtiar yang baik dan cocok untuk membantu kondisi Kakak yaa\U0001f932"
+        "Waduh, pasti ngga nyaman banget ya Kak rasanya 🥺 Syifa ngerti banget keluhannya.\n\n"
+        "Semoga dengan ikhtiar minum Sukumba, kondisinya bisa cepat membaik dan fit lagi ya Kak 🤲"
     )
 
 
 def order_success():
     return (
-        "Terima kasih sudah order, Kak. Pesanan langsung kami proses yaa \U0001f60a\n\n"
-        "1. Harap lakukan pembayaran sebelum paket dibuka sesuai peraturan ekspedisi.\n"
-        "2. Video saat Kakak buka paket untuk klaim garansi jika toko kami salah kirim produk. Video buka paket wajib ada ya Kak.\n"
-        "3. Resi akan dikirim H+3 setelah melakukan pemesanan.\n"
-        "4. Orderan tidak bisa dibatalkan karena telah ada akad jual-beli.\n"
-        "5. Estimasi sampai 4-7 hari.\n"
-        "6. Resi akan dikirim oleh CS Syifa.\n"
-        "7. Dapatkan harga lebih murah setelah Kakak menerima paket pertama ini ya.\n\n"
-        "Tidak perlu khawatir belanja di toko kami. Kami berjualan sudah dari tahun 2019 dan Alhamdulillah selalu amanah \U0001f495\n\n"
-        "Terima kasih Kakak. Sehat selalu dan semoga dilimpahkan rezekinya."
+        "Makasih banyak ya Kak udah order 🥰 Pesanannya Syifa proses hari ini ya biar bisa cepat dikirim.\n\n"
+        "Penting ya Kak:\n"
+        "📦 Nanti pas paketnya sampai, tolong divideoin pas unboxing (buka paket) ya. Buat jaga-jaga aja kalau ada apa-apa biar gampang klaimnya.\n"
+        "💳 Buat pesanan COD, pembayarannya langsung ke kurir ya Kak sebelum paketnya dibuka.\n\n"
+        "Untuk nomor resinya nanti Syifa infoin menyusul ya Kak. Ditunggu paketnya! ✨"
     )
 
 
