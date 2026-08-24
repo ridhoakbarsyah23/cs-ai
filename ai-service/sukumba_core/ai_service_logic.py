@@ -31,7 +31,7 @@ from sukumba_core import deterministic_replies
 from sukumba_core import order_helpers
 from sukumba_core import product_helpers
 from sukumba_core import state_helpers
-from sukumba_core import templates as fallback_templates
+from sukumba_core import agent_service, templates as fallback_templates
 from sukumba_core.patterns import (
     CONSULT_QUESTION_IDS,
     CONSULTATION_PATTERNS,
@@ -1693,17 +1693,16 @@ def call_groq(messages, cfg, max_tokens=None):
 # 7. AGENT FUNCTIONS
 # ------------------------------------------------------------------
 def intent_agent(msg, history, cfg):
-    intent, confidence = deterministic_intent(msg, history)
-    return {"intent": intent, "confidence": confidence}
+    return agent_service.intent_agent(msg, history, cfg, deterministic_intent)
 
 def greeting_agent(msg, cfg):
-    return template_greeting_syifa(msg)
+    return agent_service.greeting_agent(msg, cfg, template_greeting_syifa)
 
 def closing_agent(msg, cfg):
-    return "Siap Kak, terima kasih. Kalau butuh bantuan lagi, tinggal chat saja."
+    return agent_service.closing_agent(msg, cfg)
 
 def cancel_agent(msg, cfg):
-    return "Tidak apa-apa Kak. Kalau mau tanya-tanya dulu atau konsultasi, saya bantu pelan-pelan."
+    return agent_service.cancel_agent(msg, cfg)
 
 def male_health_agent_deps():
     return MaleHealthAgentDeps(
@@ -1730,49 +1729,34 @@ def male_health_consultant_agent(msg, history, cfg, profile=None, knowledge_cont
     )
 
 def product_agent(msg, history, cfg):
-    deterministic_reply = deterministic_product_reply(msg, history=history)
-    if deterministic_reply:
-        return deterministic_reply
-
-    product_info = get_product_info()
-    base = clean_panel_prompt(cfg.get('prompt_product')) or f"Kamu CS {cfg['name']}. Jawab pertanyaan produk dengan informatif, hangat, dan tidak memaksa order. Maksimal 3 kalimat."
-    system = f"""{SUKUMBA_PERSONA_CONTRACT}
-{CONTEXTUAL_REPLY_GUIDE}
-{base}
-
-Aturan produk:
-- Jawab hanya sesuai pertanyaan customer.
-- Jangan menutup semua jawaban dengan ajakan order. Ajakan order hanya kalau customer bertanya harga/cara pesan atau sudah tampak minat beli.
-- Kalau customer cuma bertanya ringan, akhiri dengan pertanyaan konsultatif yang natural.
-- Jangan minta nama/HP/alamat satu per satu di Product Agent. Kalau customer sudah ingin order, kirim form order lengkap.
-- Kalau customer bertanya halal, jawab meyakinkan sesuai data: bahan pangan/herbal dan BPOM RI MD 071182004300360. Jangan mengarang nomor sertifikat halal/MUI jika tidak tersedia; tawarkan kirim foto label kemasan/izin produk yang tersedia.
-- Jika user bertanya hal 100% random di luar konteks produk (contoh: politik, coding, candaan, puisi), tolak dengan sangat halus, beri tahu bahwa dirinya CS Sukumba yang fokus pada informasi produk, lalu arahkan kembali fokus ke produk.
-
-{product_info}
-
-Toko: {cfg['name']} | {cfg['location']} | {cfg['hours']}
-{cfg['knowledge']}"""
-    messages = [{'role':'system','content':system}]
-    for h in history[-5:]:
-        if h['role'] in ['user','assistant']: messages.append({'role':h['role'],'content':h['content']})
-    messages.append({'role':'user','content':msg})
-    try:
-        return call_groq(messages, cfg)
-    except Exception as e:
-        logger.error(f"Product Agent LLM fallback: {e}")
-        return deterministic_product_reply(msg, history=history)
+    return agent_service.product_agent(
+        msg,
+        history,
+        cfg,
+        deterministic_product_reply_fn=deterministic_product_reply,
+        get_product_info_fn=get_product_info,
+        clean_panel_prompt_fn=clean_panel_prompt,
+        call_llm_fn=call_groq,
+        logger=logger,
+        persona_contract=SUKUMBA_PERSONA_CONTRACT,
+        contextual_reply_guide=CONTEXTUAL_REPLY_GUIDE,
+    )
 
 def order_agent(msg, history, cfg, profile=None):
-    return deterministic_order_reply(msg, profile, history)
+    return agent_service.order_agent(
+        msg, history, cfg, profile, deterministic_order_reply_fn=deterministic_order_reply
+    )
 
 def escalation_agent(msg, history, cfg):
-    base = clean_panel_prompt(cfg.get('prompt_escalation')) or "Kamu Customer Care. Tangani komplain dengan empati. Minta maaf, kumpulkan detail masalah, informasikan tim akan follow up. Maksimal 3 kalimat."
-    system = f"{CS_TONE_GUIDE}\n{CONTEXTUAL_REPLY_GUIDE}\n{base}\nJam: {cfg['hours']}."
-    messages = [{'role':'system','content':system}]
-    for h in history[-5:]:
-        if h['role'] in ['user','assistant']: messages.append({'role':h['role'],'content':h['content']})
-    messages.append({'role':'user','content':msg})
-    return call_groq(messages, cfg)
+    return agent_service.escalation_agent(
+        msg,
+        history,
+        cfg,
+        clean_panel_prompt_fn=clean_panel_prompt,
+        call_llm_fn=call_groq,
+        tone_guide=CS_TONE_GUIDE,
+        contextual_reply_guide=CONTEXTUAL_REPLY_GUIDE,
+    )
 
 def conversation_agent(msg, history, cfg, profile=None, knowledge_context=''):
     lower_msg = html.unescape(str(msg or '')).lower().strip()

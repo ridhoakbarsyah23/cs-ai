@@ -2,6 +2,11 @@ import unittest
 from unittest.mock import patch
 
 import ai_service_v2
+from tests.response_quality_helpers import (
+    assert_answers_topics,
+    assert_cs_safe_reply,
+    assert_not_context_confused,
+)
 
 
 class ResponseQualityRegressionTest(unittest.TestCase):
@@ -73,6 +78,42 @@ class ResponseQualityRegressionTest(unittest.TestCase):
         ]:
             self.assertIn(item, content)
         self.assertNotIn("- Susu Kuda", content)
+
+    def test_multi_intent_question_answers_product_and_order_topics(self):
+        payload = self.ask("manfaatnya apa kak terus cara ordernya gimana?")
+        content = self.reply_text(payload)
+        updates = payload["_meta"].get("profile_updates", {})
+
+        self.assertEqual(payload["_meta"].get("agent"), "syifa_multi_intent_template")
+        assert_answers_topics(self, content, ["manfaat sukumba", "cara ordernya mudah", "pilih paket"])
+        self.assertEqual(updates.get("active_flow"), "order")
+        self.assertEqual(updates.get("pending_slot"), "package_choice")
+        assert_not_context_confused(self, content, ["ceritakan sedikit lagi keluhannya"])
+        assert_cs_safe_reply(self, content)
+
+    def test_separate_customer_bubbles_are_understood_as_multi_topic_context(self):
+        payload = self.ask("manfaatnya apa kak\nkomposisinya apa kak")
+        content = self.reply_text(payload)
+
+        self.assertEqual(payload["_meta"].get("agent"), "syifa_multi_topic_template")
+        assert_answers_topics(
+            self,
+            content,
+            ["manfaat sukumba", "komposisi sukumba", "1. susu kuda sumbawa", "7. ekstrak kunyit"],
+            forbidden_topics=["cara order"],
+        )
+        assert_cs_safe_reply(self, content)
+
+    def test_separate_customer_bubbles_can_mix_price_and_cod_intents(self):
+        payload = self.ask("harga berapa kak\nbisa COD?")
+        content = self.reply_text(payload)
+        updates = payload["_meta"].get("profile_updates", {})
+
+        self.assertEqual(payload["_meta"].get("agent"), "syifa_multi_intent_template")
+        assert_answers_topics(self, content, ["harga promo sukumba", "1 box", "2 box", "cod bisa"])
+        self.assertEqual(updates.get("active_flow"), "order")
+        self.assertEqual(updates.get("pending_slot"), "none")
+        assert_cs_safe_reply(self, content)
 
     def test_generic_order_interest_starts_fresh_order_form(self):
         payload = self.ask(
@@ -205,10 +246,8 @@ class ResponseQualityRegressionTest(unittest.TestCase):
                 content = self.reply_text(payload).lower()
 
                 self.assertEqual(payload["_meta"].get("agent"), "customer_objection_agent")
-                for part in expected_parts:
-                    self.assertIn(part, content)
-                for part in forbidden_parts:
-                    self.assertNotIn(part, content)
+                assert_answers_topics(self, content, expected_parts, forbidden_parts)
+                assert_cs_safe_reply(self, content)
 
     def test_delay_decision_objection_does_not_reuse_vitality_context(self):
         history = [
@@ -228,12 +267,9 @@ class ResponseQualityRegressionTest(unittest.TestCase):
                 content = self.reply_text(payload).lower()
 
                 self.assertEqual(payload["_meta"].get("agent"), "decision_delay_objection_agent")
-                self.assertIn("ngga apa-apa", content)
-                self.assertIn("didiskusikan", content)
-                self.assertIn("syifa", content)
-                self.assertNotIn("vitalitas", content)
-                self.assertNotIn("konsultasi", content)
-                self.assertNotIn("support stamina", content)
+                assert_answers_topics(self, content, ["ngga apa-apa", "didiskusikan", "syifa"])
+                assert_not_context_confused(self, content, ["vitalitas", "konsultasi", "support stamina"])
+                assert_cs_safe_reply(self, content)
 
 
     def test_pain_correction_with_negated_vitality_stays_general_health(self):
