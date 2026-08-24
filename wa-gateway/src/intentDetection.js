@@ -1293,7 +1293,7 @@ function hasLocalTemplateSignal(text, history = [], profile = {}) {
   if (/^(assalamu?alaikum|assalamualaikum|salam|halo|hai|hallo|helo|hello|pagi|siang|sore|malam|selamat\s+(pagi|siang|sore|malam)|semangat\s+pagi)(\s+(kak|min|admin|cs))?[.!?]*$|^(p|min|kak|sis|gan)[.!?]*$/i.test(lower)) return true;
   if (/\b(nama\s+kamu\s+siapa|kamu\s+siapa|ini\s+siapa|dengan\s+siapa|admin\s+siapa|cs\s+siapa|bot\s+apa)\b/i.test(lower)) return true;
   if (/\b(jualan|produk|jual\s+apa|menjual|harga|harganya|khasiat|manfaat|kandungan|cara\s+minum|aturan\s+minum|dosis|promo|ongkir|cod|sukumba|info\s+produk|isi|netto|berat|gram|gr|sachet|bungkus|box|testimoni|testimonial|review|ulasan|bukti|hasil|pengiriman|kirim|sampai|estimasi)\b/i.test(lower)) return true;
-  if (/\bcara\s+(beli|pesan|pesen|order|pemesanan)\b|\b(beli|pesan|pesen|order|pemesanan)\s+(gimana|bagaimana|gmn|gmna|caranya)\b/i.test(lower)) return true;
+  if (/\bcara\s+(beli|pesan|pesen|order|pemesanan)(?:nya)?\b|\b(beli|pesan|pesen|order|pemesanan)(?:nya)?\s+(gimana|bagaimana|gmn|gmna|caranya)\b/i.test(lower)) return true;
   if (/\b(konsultasi|konsul|consult|consul|keluhan|stamina|capek|cape|lelah|lemes|kurang\s+tenaga|mudah\s+drop|drop|pegal|linu|ngilu|nyeri|sakit|kaku|kram|sendi|otot|lutut|pinggang|punggung|bahu|kaki|betis|paha|telapak|kesemutan|kebas|burung|ereksi|loyo|vitalitas|cepat keluar|ejakulasi)\b/i.test(lower)) return true;
   if (isExplicitOrderRequest(lower)) return true;
   return false;
@@ -1438,16 +1438,88 @@ function localGreetingReply(text) {
   return 'Halo Kak, salam kenal ini dengan CS Syifa. Ada yang bisa saya bantu?';
 }
 
+function lastAssistantText(history = []) {
+  const last = [...(history || [])].reverse().find(h => h && h.role === 'assistant');
+  return String((last && last.content) || '').toLowerCase();
+}
+
+function localCustomerObjectionReply(text) {
+  const lower = String(text || '').toLowerCase().trim().replace(/[.!?]+$/g, '');
+  if (/\b(mahal|kemahalan|mahal\s+ya|kok\s+mahal|harga\s+tinggi|nggak\s+murah|ngga\s+murah|ga\s+murah|gak\s+murah)\b/i.test(lower)) {
+    return 'Syifa paham Kak, kalau dilihat sekali bayar memang terasa lumayan. Kalau Kakak mau coba dulu, bisa mulai 1 box dulu. Kalau mau lebih hemat untuk rutin, 2 box biasanya lebih worth it. Syifa bantu hitungkan paket yang paling pas ya Kak?';
+  }
+  if (/\b(takut|khawatir|was[-\s]?was|ragu)\b.*\b(tipu|penipuan|scam|bohong|amanah)\b|\b(tipu|penipuan|scam)\b/i.test(lower)) {
+    return 'Syifa paham banget Kak, wajar kok kalau belanja online pengin hati-hati dulu. Biar lebih tenang, Kakak bisa pilih COD, jadi bayarnya ke kurir saat paket sampai. Sukumba juga sudah BPOM, jadi Syifa bantu prosesnya pelan-pelan ya Kak.';
+  }
+  const budgetDelay = /\b(belum|blm|nggak|ngga|ga|gak)\s+(ada\s+)?(uang|budget|dana|duit|biaya)|\b(uang|budget|dana|duit|biaya)(nya)?\s+(belum|blm)\s+(ada|siap)|\b(nunggu|menunggu|tunggu|nungguin|pas|abis|habis|setelah)\s+(gajian|gaji)|\b(gajian|gaji|budget)\s+(dulu|belum|nanti)|\b(bulan\s+depan|tanggal\s+muda|belum\s+pegang\s+uang|belum\s+ada\s+rezeki)\b/i.test(lower);
+  if (budgetDelay) {
+    return 'Ngga apa-apa Kak, santai aja ya, jangan dipaksakan. Kalau nanti sudah gajian atau sudah siap, tinggal kabari Syifa aja. Nanti Syifa bantu arahin lagi dari paket yang paling pas buat Kakak.';
+  }
+  if (/\b(takut|khawatir|ragu)\b.*\b(cocok|nggak\s+cocok|ngga\s+cocok|ga\s+cocok|gak\s+cocok|efek|reaksi|alergi)\b|\b(cocok\s+nggak|cocok\s+ga|cocok\s+ngga|efek\s+samping)\b/i.test(lower)) {
+    return 'Wajar Kak kalau mau hati-hati dulu. Tiap tubuh bisa beda responsnya, jadi kalau mau coba Syifa sarankan mulai 1 box dulu dan minum sesuai aturan, 2x sehari sesudah makan. Kalau Kakak punya alergi susu, riwayat penyakit tertentu, atau sedang minum obat dokter, lebih aman konsultasi dulu ke tenaga medis ya.';
+  }
+  if (/\b(aman\s+nggak|aman\s+ngga|aman\s+ga|aman\s+gak|aman\s+tidak|beneran\s+aman)\b/i.test(lower)) {
+    if (/\b(diabetes|gula\s+darah|kencing\s+manis|jantung|tensi|darah\s+tinggi|hipertensi|hamil|menyusui|obat\s+dokter|obat\s+rutin|alergi)\b/i.test(lower)) return '';
+    return 'Secara umum Sukumba aman dikonsumsi sesuai aturan dan sudah BPOM ya Kak. Tapi kalau Kakak punya alergi susu, riwayat penyakit tertentu, hamil/menyusui, atau sedang minum obat dokter, lebih aman konsultasi dulu ke tenaga medis.';
+  }
+  return '';
+}
+
+function localShortContextualAckReply(text, history = [], profile = {}) {
+  const lower = String(text || '').toLowerCase().trim().replace(/[.!?]+$/g, '');
+  const yesWords = new Set(['ya', 'iya', 'betul', 'benar', 'bener']);
+  const ackWords = new Set(['ok', 'oke', 'baik', 'siap', 'sip', 'noted']);
+  if (!yesWords.has(lower) && !ackWords.has(lower)) return '';
+
+  const pendingSlot = String((profile && profile.pending_slot) || '').toLowerCase();
+  const lastQuestionId = String((profile && profile.last_question_id) || '').toLowerCase();
+  const activeFlow = String((profile && profile.active_flow) || '').toLowerCase();
+  const lastAi = lastAssistantText(history);
+
+  if (pendingSlot === 'package_choice' || lastQuestionId === 'ask_package_choice') {
+    return 'Siap Kak. Untuk lanjut, Kakak mau pilih paket 1 box atau 2 box dulu ya?';
+  }
+  if (pendingSlot === 'payment_method' || pendingSlot === 'order_payment' || lastQuestionId === 'ask_payment_method') {
+    return 'Siap Kak. Untuk pembayarannya Kakak mau pilih COD atau transfer ya?';
+  }
+  if (activeFlow === 'product' || lastQuestionId === 'ask_product_info') {
+    return 'Siap Kak. Kalau Kakak mau lanjut, Syifa bisa bantu pilihkan paket yang pas atau bantu pemesanannya ya.';
+  }
+  if (activeFlow === 'consultation' || /^ask_(complaint|age_duration|pain_detail|digestive_detail|stamina_timing|risk_factors|lifestyle|bp)$/.test(lastQuestionId)) {
+    if (yesWords.has(lower) && /ada\s+(bengkak|kesemutan|kebas|nyeri\s+tajam|gangguan|mengganggu|sesak|muntah\s+darah|bab\s+hitam|nyeri\s+dada)/i.test(lastAi)) {
+      return 'Baik Kak, berarti ada salah satu tanda yang tadi Syifa tanyakan ya. Yang paling terasa yang mana dulu Kak: bengkak, kesemutan/kebas, nyeri tajam, atau sampai mengganggu aktivitas?';
+    }
+    if (yesWords.has(lower) && lastQuestionId === 'ask_risk_factors') {
+      return 'Baik Kak, berarti ada riwayat yang perlu diperhatikan ya. Yang ada riwayat apa Kak: diabetes, tensi tinggi, jantung, atau sedang minum obat rutin?';
+    }
+    if (yesWords.has(lower)) {
+      return 'Baik Kak, Syifa catat ya. Biar arahnya lebih pas, bagian mana yang paling terasa dan sudah berapa lama keluhannya?';
+    }
+    return 'Siap Kak. Boleh dijawab pelan-pelan ya, supaya Syifa bisa arahkan lebih pas sesuai keluhannya.';
+  }
+  return '';
+}
+
 async function localSafeFallbackReply(text, history = [], profile = {}, isInOrderFlow = false, paymentInfo = '') {
   const lower = String(text || '').toLowerCase().trim();
   if (isDirectConsultationStartRequest(lower)) {
     return directConsultationStartReply();
   }
+  if (/\b(nanti|ntar|besok|lain\s+waktu|tunda|pending|pikir(?:in)?\s+dulu|dipikir(?:in)?\s+dulu|tanya\s+(?:istri|suami|keluarga|orang\s+rumah)\s+dulu|kabari|kabarin)\b/i.test(lower)) {
+    if (/\b(istri|suami|keluarga|orang\s+rumah)\b/i.test(lower)) {
+      return 'Ngga apa-apa banget Kak, silakan didiskusikan dulu ya 🙏 Kalau nanti Kakak sudah cocok, tinggal kabari Syifa aja biar dibantu pilih paket dan cek promonya';
+    }
+    return 'Siap Kak, ngga apa-apa. Kalau nanti mau lanjut atau masih ada yang mau ditanyakan, tinggal kabari Syifa ya 🙏';
+  }
   const complaintFollowupReply = localOperationalComplaintFollowupReply(text, history, profile);
   if (complaintFollowupReply) return complaintFollowupReply;
+  const customerObjectionReply = localCustomerObjectionReply(text);
+  if (customerObjectionReply) return customerObjectionReply;
   if (hasPostOrderContext(history, profile) && /^(ok|oke|baik|siap|iya|ya|sip|noted)[.!?]*$/i.test(lower)) {
     return 'Baik Kak, terima kasih. CS Syifa teruskan pesanan Kakak ke tim kami ya.';
   }
+  const shortContextualAckReply = localShortContextualAckReply(text, history, profile);
+  if (shortContextualAckReply) return shortContextualAckReply;
   if (isOperationalComplaint(lower)) {
     return localOperationalComplaintReply(lower);
   }
@@ -1528,7 +1600,7 @@ async function localSafeFallbackReply(text, history = [], profile = {}, isInOrde
     }
     return 'Sukumba adalah susu kuda Sumbawa/herbal, Kak. Manfaatnya dapat menjadi ikhtiar untuk membantu meredakan peradangan sendi, menguatkan tulang dan sendi, melenturkan otot dan sendi, membantu mengurangi rasa nyeri, serta meredakan pegal linu. Diminum 2x sehari sesudah makan. Kakak mau info cara minum atau harga promonya?';
   }
-  if (/\bcara\s+(beli|pesan|pesen|order|pemesanan)\b|\b(beli|pesan|pesen|order|pemesanan)\s+(gimana|bagaimana|gmn|gmna|caranya)\b/i.test(lower)) {
+  if (/\bcara\s+(beli|pesan|pesen|order|pemesanan)(?:nya)?\b|\b(beli|pesan|pesen|order|pemesanan)(?:nya)?\s+(gimana|bagaimana|gmn|gmna|caranya)\b/i.test(lower)) {
     return await orderHowToReply();
   }
   if (/\b(konsultasi|konsul|consult|consul|keluhan|stamina|burung|ereksi|loyo|vitalitas|cepat keluar|ejakulasi)\b/i.test(lower)) {
@@ -1760,8 +1832,11 @@ module.exports = {
   localTemplateReply,
   isOrderSessionSideQuestion,
   localOrderFormReply,
+  orderHowToReply,
   localPackageOrderPrefill,
   localPackageOrderReply,
+  localCustomerObjectionReply,
+  localShortContextualAckReply,
   localTransferInfoReply,
   localTransferFollowupReply,
   localPaymentQuestionReply,
