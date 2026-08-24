@@ -110,6 +110,14 @@ function renderAnalyticsChart(daily, periodStart, periodEnd){
     grid: {
       strokeDashArray: 4,
       xaxis: { lines: { show: true } }
+    },
+    tooltip: {
+      y: {
+        title: {
+          formatter: function(){ return 'Pesan'; }
+        },
+        formatter: function(value){ return String(value || 0); }
+      }
     }
   };
 
@@ -118,7 +126,7 @@ function renderAnalyticsChart(daily, periodStart, periodEnd){
       xaxis: { categories: categories },
       theme: { mode: isDark ? 'dark' : 'light' }
     }, false, false);
-    analyticsDailyChartInstance.updateSeries([{ data: seriesData }]);
+    analyticsDailyChartInstance.updateSeries([{ name: 'Pesan', data: seriesData }]);
   } else {
     el.innerHTML = '';
     analyticsDailyChartInstance = new ApexCharts(el, options);
@@ -186,6 +194,14 @@ function renderAnalyticsFunnel(items){
     },
     theme: {
       mode: isDark ? 'dark' : 'light'
+    },
+    tooltip: {
+      y: {
+        title: {
+          formatter: function(){ return 'Jumlah'; }
+        },
+        formatter: function(value){ return String(value || 0); }
+      }
     }
   };
 
@@ -194,7 +210,7 @@ function renderAnalyticsFunnel(items){
       xaxis: { categories: categories },
       theme: { mode: isDark ? 'dark' : 'light' }
     }, false, false);
-    analyticsFunnelChartInstance.updateSeries([{ data: seriesData }]);
+    analyticsFunnelChartInstance.updateSeries([{ name: 'Jumlah', data: seriesData }]);
   } else {
     el.innerHTML = '';
     analyticsFunnelChartInstance = new ApexCharts(el, options);
