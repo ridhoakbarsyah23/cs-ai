@@ -33,6 +33,7 @@ app.use(bodyParser.json());
 const config = require('./src/config');
 const { PORT, ADMIN_URL, AI_URL, MAX_HISTORY, ADMIN_WA, EXPECTED_WA_NUMBER, INTERNAL_API_KEY, INBOUND_BURST_DEBOUNCE_MS, SEND_MESSAGE_TIMEOUT_MS, DEBOUNCE_IDLE_MIN_MS, DEBOUNCE_IDLE_MAX_MS, DEBOUNCE_TYPING_MIN_MS, DEBOUNCE_TYPING_MAX_MS, INITIAL_TYPING_MIN_MS, INITIAL_TYPING_MAX_MS, INTER_BUBBLE_GAP_MIN_MS, INTER_BUBBLE_GAP_MAX_MS, FOLLOWUP_TYPING_MIN_MS, FOLLOWUP_TYPING_MAX_MS, MEDIA_AFTER_TEXT_DELAY_MIN_MS, MEDIA_AFTER_TEXT_DELAY_MAX_MS, PAYMENT_PROOF_REPLY_DELAY_MIN_MS, PAYMENT_PROOF_REPLY_DELAY_MAX_MS, WA_CONNECT_WATCHDOG_MS, requireInternalAuth, axiosConfig, getDashboardPackagePrice, dashboardPriceLines, fetchDynamicWaNumber, fetchDynamicPaymentInfo } = config;
 const { aiQueue } = require('./src/queue');
+const { splitAiReplyForWhatsApp } = require('./src/replyBubbles');
 
 // ------------------------------------------------------------------
 // 1. LOGGING (Moved to src/logger.js)
@@ -344,7 +345,7 @@ async function recoverPendingInboundReplies() {
         if (!aiReply) throw new Error('empty_ai_reply');
         aiReply = aiReply.replace(/diskon\s+\d+%/gi, '').replace(/promo\s+diskon[^.!?\n]*/gi, '').replace(/knowledge base/gi, '').replace(/klik FAQ/gi, 'tanyakan langsung').trim();
         await saveProfile(record.senderNumber, aiMeta.profile_updates, aiMeta.summary);
-        const bubbles = splitAiOutputIntoBubbles(aiReply);
+        const bubbles = splitAiReplyForWhatsApp(aiReply, aiMeta, splitAiOutputIntoBubbles);
         const recoveryRunId = nextDebounceRunId(record.chatId);
         const recoveryScheduleVersion = nextDebounceScheduleVersion(record.chatId);
         const sequence = startReplySequence(record.chatId, recoveryRunId, recoveryScheduleVersion, 'recovery');
@@ -1997,7 +1998,12 @@ async function processDebouncedBatch({ debounceBatch }) {
       }
       if (faqMultiTopicReply) {
         const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, [faqMultiTopicReply], {
+        const faqMultiTopicBubbles = splitAiReplyForWhatsApp(
+          faqMultiTopicReply,
+          { agent: 'syifa_multi_topic_template' },
+          splitAiOutputIntoBubbles
+        );
+        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, faqMultiTopicBubbles, {
           chatId: debounceBatch.chatId,
           sequence,
           mode: 'template',
@@ -2316,9 +2322,10 @@ async function processDebouncedBatch({ debounceBatch }) {
       ensureDebounceRunCurrent(debounceBatch.chatId, debounceBatch.runId);
       ensureDebounceScheduleCurrent(debounceBatch.chatId, debounceBatch.scheduleVersion);
       const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'ai');
-      const aiBubbles = (aiMeta.agent === 'syifa_consumption_template' || isConsumptionQuestion(combinedText))
-        ? [aiReply]
-        : splitAiOutputIntoBubbles(aiReply);
+      const aiBubbles = splitAiReplyForWhatsApp(aiReply, aiMeta, (text) => {
+        if (aiMeta.agent === 'syifa_consumption_template' || isConsumptionQuestion(combinedText)) return [text];
+        return splitAiOutputIntoBubbles(text);
+      });
       const sent = await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, aiBubbles, {
         chatId: debounceBatch.chatId,
         sequence,
