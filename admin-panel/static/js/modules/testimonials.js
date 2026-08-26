@@ -68,7 +68,7 @@ async function deleteTestimonialById(btn){
   try {
     await api.delete("/api/testimonials/"+btn.dataset.id);
     loadTestimonials();
-    toast("Testimoni dihapus", "error");
+    toast("Testimoni berhasil dihapus", "success");
   } catch (err) {
     toast(err.message || "Gagal menghapus testimoni", "error");
   }
@@ -98,7 +98,7 @@ async function saveTestimonial(){
     }
     closeModal("modal-testimonial");
     loadTestimonials();
-    toast("Testimoni disimpan!");
+    toast(id ? "Testimoni berhasil diperbarui" : "Testimoni berhasil ditambahkan", "success");
   } catch (err) {
     toast(err.message || "Gagal menyimpan testimoni", "error");
   }

@@ -465,8 +465,15 @@ function updatePendingProofBadge(count) {
 
 
 async function matchPaymentProofOrder(id) {
-  var orderRef = window.prompt("Masukkan nomor order / OID untuk bukti ini:", "");
-  if (!orderRef) return;
+  var orderRef = await appPrompt({
+    title: "Cocokkan Bukti Pembayaran",
+    message: "Masukkan nomor order atau OID untuk bukti pembayaran ini.",
+    placeholder: "Contoh: OID-123 atau 123",
+    okText: "Cocokkan",
+    cancelText: "Batal"
+  });
+  if (!orderRef || !orderRef.trim()) return;
+  orderRef = orderRef.trim();
   var res = await fetch("/api/payment-proofs/" + id + "/match-order", {
     method: "POST",
     headers: {"Content-Type": "application/json"},

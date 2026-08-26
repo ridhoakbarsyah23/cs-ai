@@ -861,7 +861,18 @@ async function updateOrderPaymentProof(id, status){
     });
     if (!confirmed) return;
     var note = "";
-    if (status === "invalid") note = window.prompt("Catatan penolakan bukti pembayaran:", "") || "";
+    if (status === "invalid") {
+      note = await appPrompt({
+        title: "Catatan Penolakan",
+        message: "Tambahkan catatan agar CS tahu alasan bukti pembayaran ditolak.",
+        placeholder: "Contoh: nominal tidak sesuai atau gambar kurang jelas",
+        multiline: true,
+        rows: 4,
+        okText: "Simpan Catatan",
+        cancelText: "Lewati"
+      });
+      if (note === null) note = "";
+    }
     var res = await fetch("/api/payment-proofs/" + id, {
       method: "PUT",
       headers: {"Content-Type": "application/json"},
@@ -875,7 +886,7 @@ async function updateOrderPaymentProof(id, status){
 
 async function updateOrder(id, status){
   await fetch("/api/orders/"+id, {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({status:status})});
-  loadOrders(orderPaginationState.status, null, orderPaginationState.page); toast("Status diperbarui");
+  loadOrders(orderPaginationState.status, null, orderPaginationState.page); toast("Status pembayaran berhasil diperbarui", "success");
 }
 async function saveOrderDetail(id){
   var ok = await orderConfirm({
@@ -900,7 +911,7 @@ async function saveOrderDetail(id){
   var data = await res.json().catch(function(){ return {}; });
   if (!res.ok || data.success === false) return toast(data.error || "Gagal menyimpan order", "var(--red)");
   closeOrderEditModal();
-  loadOrders(orderPaginationState.status, null, orderPaginationState.page); toast("Status pesanan diperbarui");
+  loadOrders(orderPaginationState.status, null, orderPaginationState.page); toast("Status pesanan berhasil diperbarui", "success");
 }
 async function notifyOrderShipping(id){
   var ok = await orderConfirm({
@@ -926,5 +937,5 @@ async function deleteOrder(id){
   if(!ok) return;
   await fetch("/api/orders/"+id, {method:"DELETE"});
   closeOrderEditModal();
-  loadOrders(orderPaginationState.status, null, orderPaginationState.page); toast("Dihapus", "var(--red)");
+  loadOrders(orderPaginationState.status, null, orderPaginationState.page); toast("Order berhasil dihapus", "success");
 }

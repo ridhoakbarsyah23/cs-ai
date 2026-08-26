@@ -68,7 +68,7 @@ async function loadProducts() {
       window.lucide.createIcons();
     }
   } catch (err) {
-    toast(err.message || "Gagal memuat produk", "var(--red)");
+    toast(err.message || "Gagal memuat produk", "error");
   }
 }
 
@@ -121,9 +121,9 @@ async function deleteProductById(btn) {
   try {
     await api.delete("/api/products/" + id);
     loadProducts();
-    toast("Dihapus", "var(--red)");
+    toast("Produk berhasil dihapus", "success");
   } catch (err) {
-    toast(err.message || "Gagal menghapus produk", "var(--red)");
+    toast(err.message || "Gagal menghapus produk", "error");
   }
 }
 
@@ -147,8 +147,8 @@ async function saveProduct() {
     }
     closeModal("modal-product");
     loadProducts();
-    toast("Produk disimpan!");
+    toast(id ? "Produk berhasil diperbarui" : "Produk berhasil ditambahkan", "success");
   } catch (err) {
-    toast(err.message || "Gagal menyimpan produk", "var(--red)");
+    toast(err.message || "Gagal menyimpan produk", "error");
   }
 }

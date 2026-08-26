@@ -26,7 +26,7 @@ async function loadFAQs() {
       list.appendChild(div);
     });
   } catch (err) {
-    toast(err.message || "Gagal memuat FAQ", "var(--red)");
+    toast(err.message || "Gagal memuat FAQ", "error");
   }
 }
 
@@ -128,9 +128,9 @@ async function deleteFaqById(btn) {
   try {
     await api.delete("/api/faqs/" + btn.dataset.id);
     loadFAQs();
-    toast("Dihapus", "var(--red)");
+    toast("FAQ berhasil dihapus", "success");
   } catch (err) {
-    toast(err.message || "Gagal menghapus FAQ", "var(--red)");
+    toast(err.message || "Gagal menghapus FAQ", "error");
   }
 }
 
@@ -149,8 +149,8 @@ async function saveFaq() {
     }
     closeModal("modal-faq");
     loadFAQs();
-    toast("FAQ disimpan!");
+    toast(id ? "FAQ berhasil diperbarui" : "FAQ berhasil ditambahkan", "success");
   } catch (err) {
-    toast(err.message || "Gagal menyimpan FAQ", "var(--red)");
+    toast(err.message || "Gagal menyimpan FAQ", "error");
   }
 }

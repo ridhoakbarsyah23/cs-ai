@@ -105,12 +105,42 @@ function closeModal(id) {
   if (modal) modal.classList.remove("active");
 }
 
-function toast(message, type) {
+function normalizeToastType(type) {
+  var value = String(type || "success").toLowerCase().trim();
+  if (!value || value === "success" || value === "var(--green)" || value === "var(--success)") return "success";
+  if (value === "error" || value === "danger" || value === "var(--red)" || value === "var(--danger)") return "error";
+  if (value === "warning" || value === "warn" || value === "var(--amber)" || value === "var(--warning)") return "warning";
+  if (value === "info" || value === "var(--blue)" || value === "var(--info)") return "info";
+  return "success";
+}
+
+function toast(message, type, options) {
+  options = options || {};
+  var host = document.getElementById("toast-host");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "toast-host";
+    host.className = "toast-host";
+    host.setAttribute("aria-live", "polite");
+    host.setAttribute("aria-relevant", "additions");
+    document.body.appendChild(host);
+  }
+
+  var kind = normalizeToastType(type);
   var node = document.createElement("div");
-  node.className = "toast" + (type === "error" ? " toast-error" : " toast-success");
-  node.innerHTML = '<span class="toast-indicator"></span><span>' + escHtml(message || "") + "</span>";
-  document.body.appendChild(node);
-  window.setTimeout(function () {
-    node.remove();
-  }, 3000);
+  node.className = "toast toast-" + kind;
+  node.setAttribute("role", kind === "error" ? "alert" : "status");
+  node.innerHTML = '<span class="toast-indicator" aria-hidden="true"></span>'
+    + '<span class="toast-message">' + escHtml(message || "") + '</span>'
+    + '<button class="toast-close" type="button" aria-label="Tutup notifikasi">&times;</button>';
+
+  function close() {
+    node.classList.add("toast-out");
+    window.setTimeout(function () { node.remove(); }, 180);
+  }
+
+  node.querySelector(".toast-close").onclick = close;
+  host.appendChild(node);
+  window.setTimeout(close, options.duration || 3600);
+  return node;
 }

@@ -485,7 +485,7 @@ async function saveShippingRate() {
     if (result.success === false) throw new Error(result.error || "Gagal menyimpan ongkir");
     closeModal("modal-shipping");
     await loadShippingRates();
-    toast("Ongkir disimpan");
+    toast("Ongkir berhasil disimpan", "success");
   } catch (err) {
     toast(err.message || "Gagal menyimpan ongkir", "error");
   }
@@ -504,7 +504,7 @@ async function deleteShippingRate(button) {
     var result = await api.delete("/api/shipping-rates/" + item.id);
     if (result.success === false) throw new Error(result.error || "Gagal menghapus ongkir");
     await loadShippingRates();
-    toast("Ongkir dihapus");
+    toast("Ongkir berhasil dihapus", "success");
   } catch (err) {
     toast(err.message || "Gagal menghapus ongkir", "error");
   }

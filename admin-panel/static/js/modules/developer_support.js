@@ -680,7 +680,7 @@ async function submitDeveloperTicketThread() {
     await loadDeveloperTickets();
     openDeveloperTicketModal(id); // Reload messages
   } catch (err) {
-    alert('Error: ' + err.message);
+    toast('Gagal mengirim pesan: ' + (err.message || ''), 'error');
   } finally {
     input.disabled = false;
     input.focus();

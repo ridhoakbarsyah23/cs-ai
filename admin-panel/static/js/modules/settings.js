@@ -60,7 +60,7 @@ async function loadSettings(){
   document.getElementById("s-location").value = s.company_location||"";
   document.getElementById("s-hours").value = s.company_hours||"";
   document.getElementById("s-contact").value = s.company_contact||"";
-  document.getElementById("s-payment-info").value = s.payment_info||"BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991";
+  document.getElementById("s-payment-info").value = s.payment_info||"";
   document.getElementById("s-provider").value = s.llm_provider||"openrouter";
   document.getElementById("s-api-url").value = s.llm_api_url||"";
   document.getElementById("s-model").value = s.ai_model||"";
@@ -94,13 +94,13 @@ async function saveSettings(){
     ai_temperature: document.getElementById("s-temp").value,
     ai_max_tokens: document.getElementById("s-tokens").value
   });
-  toast("Settings disimpan!");
+  toast("Settings berhasil diperbarui", "success");
 }
 
 
 async function saveTgToken(){
   await api.post("/api/settings", {telegram_bot_token: document.getElementById("s-tg-token").value});
-  toast("Token disimpan!");
+  toast("Token Telegram berhasil diperbarui", "success");
 }
 async function setTelegramWebhook(){
   var token = document.getElementById("s-tg-token").value.trim();
@@ -128,10 +128,24 @@ async function loadTgUsers(){
   } catch(e){}
 }
 async function openAddTgUser(){
-  var chatId = prompt("Chat ID Telegram:"); if(!chatId) return;
-  var name = prompt("Nama CS:"); if(!name) return;
+  var chatId = await appPrompt({
+    title: "Tambah User Telegram",
+    message: "Masukkan Chat ID Telegram penerima notifikasi.",
+    placeholder: "Contoh: 123456789",
+    okText: "Lanjut",
+    cancelText: "Batal"
+  });
+  if(!chatId || !chatId.trim()) return;
+  var name = await appPrompt({
+    title: "Nama User Telegram",
+    message: "Masukkan nama CS atau penerima notifikasi.",
+    placeholder: "Contoh: CS Syifa",
+    okText: "Tambah User",
+    cancelText: "Batal"
+  });
+  if(!name || !name.trim()) return;
   var res = await api.post("/api/telegram-users", {chat_id:chatId.trim(), name:name.trim()});
-  if(res.success){ toast("User ditambahkan!"); loadTgUsers(); } else toast("Error: "+res.error, "var(--red)");
+  if(res.success){ toast("User Telegram berhasil ditambahkan", "success"); loadTgUsers(); } else toast("Error: "+res.error, "error");
 }
 async function deleteTgUser(id){
   var ok = await appConfirm({
@@ -142,7 +156,7 @@ async function deleteTgUser(id){
   });
   if(!ok) return;
   await api.delete("/api/telegram-users/"+id);
-  loadTgUsers(); toast("Dihapus", "var(--red)");
+  loadTgUsers(); toast("User Telegram berhasil dihapus", "success");
 }
 
 function cleanWaNumberInput(){

@@ -1218,6 +1218,8 @@
 }
 .toast-success .toast-indicator { background: var(--success); }
 .toast-error .toast-indicator { background: var(--danger); }
+.toast-warning .toast-indicator { background: var(--warning, #f59e0b); }
+.toast-info .toast-indicator { background: var(--info, #38bdf8); }
 .toast-indicator { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; }
 
 /* History Table Styles */

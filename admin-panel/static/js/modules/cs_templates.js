@@ -121,12 +121,12 @@ async function saveCsTemplate() {
   const content = document.getElementById("cst-content").value.trim();
 
   if (!title) {
-    alert("Judul/Topik wajib diisi.");
+    toast("Judul/Topik wajib diisi", "error");
     return;
   }
 
   if (!content) {
-    alert("Isi Template wajib diisi.");
+    toast("Isi Template wajib diisi", "error");
     return;
   }
 
@@ -154,11 +154,11 @@ async function saveCsTemplate() {
     closeModal("modal-cs-template");
     await loadCsTemplates();
 
-    alert(result.message || "CS Template berhasil disimpan.");
+    toast(result.message || (id ? "CS Template berhasil diperbarui" : "CS Template berhasil ditambahkan"), "success");
 
   } catch (err) {
     console.error("saveCsTemplate error:", err);
-    alert(err.message || "Gagal menyimpan CS Template.");
+    toast(err.message || "Gagal menyimpan CS Template", "error");
   }
 }
 
@@ -184,10 +184,10 @@ async function deleteCsTemplate(id) {
     }
 
     await loadCsTemplates();
-    toast(result.message || "CS Template berhasil dihapus.", "var(--red)");
+    toast(result.message || "CS Template berhasil dihapus", "success");
 
   } catch (err) {
     console.error("deleteCsTemplate error:", err);
-    toast(err.message || "Gagal menghapus CS Template.", "var(--red)");
+    toast(err.message || "Gagal menghapus CS Template", "error");
   }
 }
