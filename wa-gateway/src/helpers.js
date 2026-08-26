@@ -804,8 +804,12 @@ function isAlreadyProvidedReply(text) {
 }
 
 function isClosingThanksReply(text) {
-  const lower = String(text || '').toLowerCase().trim().replace(/[.!?]+$/g, '');
-  return /\b(terima\s*kasih|makasih|thanks|thank\s*you|nuhun|suwun)\b/i.test(lower);
+  const lower = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!?]+$/g, '');
+  if (!lower) return false;
+  const hasClosing = /\b(?:terima\s*kasih|terimakasih|trimakasih|trima\s*kasih|trims?|trim\s*kasih|makasih|makasi|makasii+h*|maksih|mksh|mks|mksi|maaci+h*|maacih|maaciw|thanks?|thank\s*you|thx|tks|tq|tengkyu|tenkyu|thankyou|nuhun|hatur\s*nuhun|suwun|matur\s*suwun|matursuwun|sama-?sama|bye|dadah|sampai\s+jumpa)\b/i.test(lower)
+    || /\b(?:cukup\s+dulu|sudah\s+cukup|udah\s+cukup|cukup\s+ya|nanti\s+(?:saya|aku)?\s*chat\s+lagi|nanti\s+kabari\s+lagi)\b/i.test(lower);
+  if (!hasClosing) return false;
+  return !/\b(?:mau|ingin|pengen|pesan|pesen|order|beli|ambil|checkout|co|cod|tf|trf|transfer|harga|harganya|ongkir|ongkos\s+kirim|resi|alamat|jalan|jl|jln|kecamatan|kabupaten|kota|provinsi|nama|hp|wa|nomor|no\s*hp|berapa|brp|bisa|boleh|gimana|bagaimana|apa|apakah|kapan|cek|tanya)\b/i.test(lower);
 }
 
 function isSelfRecipientReply(text) {
@@ -1088,10 +1092,10 @@ function generalQuestionStartReply() {
 }
 
 function isGreetingOnlyStart(text) {
-  const lower = String(text || '').toLowerCase().replace(/\\s+/g, ' ').trim().replace(/[.!?]+$/g, '');
+  const lower = String(text || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!?]+$/g, '');
   if (!lower) return false;
   
-  return /^(?:assalamu?alaikum|assalamualaikum|salam|halo|hai|hallo|helo|hello|pagi|siang|sore|malam|selamat\\s+(?:pagi|siang|sore|malam)|semangat\\s+pagi|permisi|punten|samlekom)\\s*(?:kak|min|admin|cs|ya|yak|syifa)?$/.test(lower);
+  return /^(?:assalamu?alaikum|assalamualaikum|salam|halo|hai|hallo|helo|hello|pagi|siang|sore|malam|selamat\s+(?:pagi|siang|sore|malam)|semangat\s+pagi|permisi|punten|samlekom)\s*(?:kak|min|admin|cs|ya|yak|syifa)?$/.test(lower);
 }
 
 function hasProductInfoQuestionSignal(text) {
@@ -1159,6 +1163,8 @@ function isShortQuestionOrIntentWithoutCustomerData(text, seedFields = {}) {
 }
 
 function shouldSkipOrderFormParsing(text, seedFields = {}) {
+  if (isClosingThanksReply(text)) return true;
+  if (isGreetingOnlyStart(text)) return true;
   if (isStandalonePaymentQuestionForOrderParsing(text, seedFields)) return true;
   if (isShortQuestionOrIntentWithoutCustomerData(text, seedFields)) return true;
   if (isPackageOrderShortcut(text)) return true;
@@ -1947,6 +1953,10 @@ function isDirectCustomerJid(jid) {
 async function notifAdminEskalasi(from, userName, userMessage) {
   try {
     if (!sock || !isReady) return;
+    if (!ADMIN_WA) {
+      log('WARN', `Eskalasi notif skipped; ADMIN_WA belum dikonfigurasi untuk ${cleanNumber(from)}`);
+      return;
+    }
     await sock.sendMessage(ADMIN_WA + '@s.whatsapp.net', {
       text: `ðŸš¨ *ESKALASI Closingin AI by MJO Labs*\n\nðŸ‘¤ Customer: ${userName}\nðŸ“± Nomor: ${cleanNumber(from)}\nðŸ’¬ Pesan: "${userMessage.substring(0, 200)}"\n\nâš ï¸ Customer membutuhkan bantuan CS manusia!`
     });
@@ -2159,7 +2169,7 @@ async function sendMessageWithDelay(sock, from, message, options = {}) {
     const quoted = activeQuotedMessagesByJid.get(from) || quotedMessageForJid(from);
     if (quoted) options.quoted = quoted;
   }
-  const adminJid = ADMIN_WA + '@s.whatsapp.net';
+  const adminJid = ADMIN_WA ? ADMIN_WA + '@s.whatsapp.net' : '';
   const debounceGuard = options.debounceGuard || activeDebounceRunsByJid.get(from) || null;
   if (debounceGuard) {
     ensureDebounceRunCurrent(debounceGuard.chatId, debounceGuard.runId);

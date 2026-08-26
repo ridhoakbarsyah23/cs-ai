@@ -1935,29 +1935,6 @@ async function processDebouncedBatch({ debounceBatch }) {
         return true;
       }
 
-      if (isGreetingOnlyStart(combinedText)) {
-        const reply = localGreetingReply(combinedText);
-        const sequence = startReplySequence(debounceBatch.chatId, debounceBatch.runId, debounceBatch.scheduleVersion, 'template');
-        await sendDebouncedReplySequenceWithRetry(sock, from, senderNumber, textBubblesFromTemplate(reply), {
-          chatId: debounceBatch.chatId,
-          sequence,
-          mode: 'template',
-          debounceGuard: guard
-        });
-        await saveHistory(senderNumber, 'assistant', reply);
-        markPendingInboundDone(pendingInboundKeyValue, 'replied', 'greeting_only_start');
-        await saveProfile(senderNumber, {
-          active_flow: 'triage',
-          active_stage: 'awaiting_choice',
-          last_question_id: 'choose_product_or_consult',
-          pending_slot: 'conversation_choice',
-          last_offer_type: 'choice',
-          state_confidence: 'high'
-        }, '');
-        log('INFO', `Greeting-only reply used before consultation follow-up for ${senderNumber}`);
-        return true;
-      }
-
       const historyForLocalContext = quotedContextText
         ? [...(dbHistory || []), { role: 'assistant', content: quotedContextText, timestamp: new Date(Date.now() - 1000).toISOString() }]
         : dbHistory;

@@ -19,6 +19,18 @@ async function main() {
     assert.strictEqual(helpers.parseStructuredOrderForm(text, {}), null, `${text} should not parse as order form`);
   }
 
+  const partialOrderSeed = { name: "Rina", street: "Cibinong" };
+  for (const text of ["Terimakasih", "makasih kak", "tq min", "tengkyu", "cukup dulu kak", "nanti saya chat lagi", "assalamualaikum"]) {
+    assert.strictEqual(helpers.shouldSkipOrderFormParsing(text, partialOrderSeed), true, text + " should skip with partial order seed");
+    assert.strictEqual(helpers.parseStructuredOrderForm(text, partialOrderSeed), null, text + " should not reuse stale partial order fields");
+    assert.strictEqual(helpers.looksLikeIncomingOrderData(text, partialOrderSeed), false, text + " should not look like incoming order data");
+  }
+
+  for (const text of ['makasih mau order 1 box cod', 'thanks ongkir berapa kak']) {
+    assert.strictEqual(helpers.shouldSkipOrderFormParsing(text, {}), true, text + ' should skip direct form parsing');
+    assert.strictEqual(helpers.parseStructuredOrderForm(text, {}), null, text + ' should not parse as order form');
+  }
+
   const freeOrder = helpers.parseStructuredOrderForm(
     'Nama Rina HP 08123456789 alamat Cibinong Bogor Jawa Barat mau 2 box COD',
     {}

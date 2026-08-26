@@ -1386,7 +1386,7 @@ function localPackageOrderReply(text) {
 
 
 function localTransferInfoReply(paymentInfo) {
-  const info = paymentInfo || 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991';
+  const info = paymentInfo || 'Informasi rekening belum dikonfigurasi. CS Syifa akan bantu konfirmasi rekening pembayaran yang aktif ya Kak.';
   return `Bisa transfer ke rekening berikut ya Kak:\n\n${info}\n\nKalau sudah transfer, boleh kirim bukti transaksinya di sini ya Kak.`;
 }
 

@@ -6,9 +6,10 @@ const PORT = process.env.WA_GATEWAY_PORT || 8001;
 const ADMIN_URL = (process.env.ADMIN_URL || 'http://admin-panel-docker:9101').replace(/\/$/, '');
 const AI_URL = (process.env.AI_URL || 'http://ai-service-docker:6001').replace(/\/$/, '');
 const MAX_HISTORY = parseInt(process.env.MAX_HISTORY) || 12;
-const ADMIN_WA = process.env.ADMIN_WA || '6285113622286';
+const ADMIN_WA = process.env.ADMIN_WA || '';
 const EXPECTED_WA_NUMBER = process.env.EXPECTED_WA_NUMBER || '';
 const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY || '';
+const PAYMENT_INFO_FALLBACK = process.env.PAYMENT_INFO_FALLBACK || '';
 const INBOUND_BURST_DEBOUNCE_MS = parseInt(process.env.INBOUND_BURST_DEBOUNCE_MS || '0', 10);
 const SEND_MESSAGE_TIMEOUT_MS = parseInt(process.env.SEND_MESSAGE_TIMEOUT_MS || '20000', 10);
 const DEBOUNCE_IDLE_MIN_MS = parseInt(process.env.DEBOUNCE_IDLE_MIN_MS || '10000', 10);
@@ -131,7 +132,7 @@ async function fetchDynamicPaymentInfo(logFn) {
   } catch (e) {
     if(logFn) logFn('WARN', `Gagal fetch payment_info dari admin: ${e.message}`);
   }
-  return 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991';
+  return PAYMENT_INFO_FALLBACK;
 }
 
 module.exports = {
@@ -140,6 +141,7 @@ module.exports = {
   AI_URL,
   MAX_HISTORY,
   ADMIN_WA,
+  PAYMENT_INFO_FALLBACK,
   EXPECTED_WA_NUMBER,
   INTERNAL_API_KEY,
   INBOUND_BURST_DEBOUNCE_MS,

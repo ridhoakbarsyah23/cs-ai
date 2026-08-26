@@ -8,6 +8,8 @@ const assert = require('node:assert/strict');
 const {
   localBenefitReply,
   localGreetingReply,
+  isExplicitOrderRequest,
+  isOrderStartTemplateRequest,
   localPaymentQuestionReply,
   localMultiTopicReply,
   localSafeFallbackReply,
@@ -27,6 +29,13 @@ test('local greeting reply stays human and open-ended', () => {
   assert.match(pagi, /Halo Kak/);
   assert.match(pagi, /Ada yang bisa saya bantu\?/);
   assert.doesNotMatch(pagi, /promo Sukumba atau konsultasi/i);
+});
+
+test('greeting-only messages never start order flow', () => {
+  for (const text of ['halo', 'halo kak', 'hai min', 'salam', 'pagi kak', 'assalamualaikum min']) {
+    assert.equal(isExplicitOrderRequest(text), false, text);
+    assert.equal(isOrderStartTemplateRequest(text), false, text);
+  }
 });
 
 test('local benefit reply contains the updated Sukumba positioning', () => {
