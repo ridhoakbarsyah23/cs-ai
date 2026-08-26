@@ -618,7 +618,7 @@ def faq_direct_reply(raw_text, knowledge_context=''):
     source = str(knowledge_context or '')
     blocks = _faq_blocks_from_text(source)
     if not blocks:
-        product_info = get_product_info()
+        product_info = conversation_product_context(msg, history, profile)
         blocks = _faq_blocks_from_text(product_info)
     if not blocks:
         return ''
@@ -1420,6 +1420,22 @@ def get_product_info():
     )
 
 
+def conversation_product_context(raw_text, history=None, profile=None):
+    profile = profile if isinstance(profile, dict) else {}
+    context_text = ' '.join([
+        str(raw_text or ''),
+        str(profile.get('active_flow') or ''),
+        str(profile.get('summary') or ''),
+        ' '.join(str(item.get('content') or '') for item in (history or [])[-4:] if isinstance(item, dict)),
+    ]).lower()
+    if re.search(r'\b(sukumba|produk|manfaat|khasiat|harga|promo|paket|komposisi|bpom|halal|aturan\s+minum|cara\s+(minum|konsumsi)|order|pesan|beli)\b', context_text):
+        return get_product_info()[:1200]
+    return (
+        'Produk utama: Sukumba. Syifa adalah CS Sukumba. '
+        'Jika customer belum jelas ingin apa, arahkan dengan satu pertanyaan: mau tanya info produk atau konsultasi keluhan dulu.'
+    )
+
+
 def _faq_direct_query(raw_text):
     lower = html.unescape(str(raw_text or '')).lower()
     return bool(re.search(
@@ -1679,7 +1695,7 @@ LLM_PROVIDER_DEFAULTS = {
     },
     'gemini': {
         'api_url': 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-        'model': 'gemini-3.6-flash',
+        'model': 'gemini-3.5-flash',
     },
     'openrouter': {
         'api_url': 'https://openrouter.ai/api/v1/chat/completions',
@@ -1792,7 +1808,7 @@ def conversation_agent(msg, history, cfg, profile=None, knowledge_context=''):
 
     profile_context = profile_to_prompt(profile)
     last_ai = last_assistant_message(history)
-    product_info = get_product_info()
+    product_info = conversation_product_context(msg, history, profile)
     existing_summary = profile.get('summary', '') if isinstance(profile, dict) else ''
     summary_note = f"\nRingkasan Percakapan Sebelumnya:\n{existing_summary}\n" if existing_summary else ""
 
@@ -1828,7 +1844,11 @@ Konteks tambahan jika relevan:
             messages.append({'role':h['role'],'content':h['content']})
     messages.append({'role':'user','content':msg})
     try:
-        return call_groq(messages, cfg, max_tokens=260)
+        reply = call_groq(messages, cfg, max_tokens=260)
+        if reply_safety.looks_malformed_llm_reply(reply):
+            logger.warning(f"Conversation Agent malformed LLM reply fallback: {log_preview(reply, 120)}")
+            return deterministic_safe_reply(msg, 'conversation', profile, history)
+        return reply
     except Exception as e:
         logger.warning(f"Conversation Agent deterministic fallback: {e}")
         return deterministic_safe_reply(msg, 'conversation', profile, history)

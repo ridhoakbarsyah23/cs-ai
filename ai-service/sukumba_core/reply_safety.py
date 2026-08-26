@@ -131,6 +131,33 @@ def humanize_cs_reply(text, intent='general'):
     return value.strip()
 
 
+def looks_malformed_llm_reply(text):
+    value = html.unescape(str(text or '')).strip()
+    if not value:
+        return True
+    visible = re.sub(r'\s+', '', value)
+    if len(visible) < 18:
+        return True
+    alnum_count = len(re.findall(r'[A-Za-z0-9À-ÿ]', value))
+    if alnum_count < 12:
+        return True
+    symbol_count = len(re.findall(r'["*/_`#>{}\[\]|\\]', value))
+    if symbol_count >= 3 and symbol_count >= alnum_count:
+        return True
+    if re.fullmatch(r'[\W_]+', value, re.UNICODE):
+        return True
+    if re.search(r'^(?:["*/_`#>\s]+|["*/_`#>\s]+Kak(?:ak)?["*/_`#>\s.]*)$', value, re.IGNORECASE):
+        return True
+    if re.search(r'\b(biar|supaya|agar|untuk|dengan|yang|dan|atau|kalau|kalo|Sy)\s*$', value, re.IGNORECASE):
+        return True
+    if re.search(r'\s[A-Za-zÀ-ÿ]\s*$', value):
+        return True
+    words = re.findall(r'[A-Za-zÀ-ÿ]{2,}', value)
+    if len(words) < 3:
+        return True
+    return False
+
+
 def guard_reply(reply, intent='general', greeting_reply=None):
     text = html.unescape(str(reply or '')).strip()
     for pattern, replacement in BENEFIT_CLAIM_REPLACEMENTS:

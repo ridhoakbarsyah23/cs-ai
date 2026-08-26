@@ -36,6 +36,12 @@ class ReplySafetyHumanizeTest(unittest.TestCase):
         self.assertIn("Pembayaran: COD/TRF", content)
         self.assertIn("Paket: 1 box / 2 box", content)
 
+    def test_malformed_llm_reply_detection_catches_fragment_output(self):
+        self.assertTrue(reply_safety.looks_malformed_llm_reply('" / "Kakak".\n *'))
+        self.assertTrue(reply_safety.looks_malformed_llm_reply('Sini, santai aja Kak, biar Sy'))
+        self.assertTrue(reply_safety.looks_malformed_llm_reply('Boleh banget Kak, Syifa bantu jelasin pakai bahasa yang paling g'))
+        self.assertFalse(reply_safety.looks_malformed_llm_reply('Siap Kak, santai dulu ya. Kakak mau tanya info produk atau konsultasi keluhan dulu?'))
+
 
 if __name__ == "__main__":
     unittest.main()
