@@ -38,9 +38,9 @@
 
         <div class="card-content">
           <div class="card-heading">
-            <p class="login-kicker">Admin Panel</p>
+            <p class="login-kicker">{{ login_page.kicker }}</p>
             <h1 id="loginTitle">
-              Masuk ke Closingin AI
+              {{ login_page.title }}
             </h1>
           </div>
 
@@ -57,10 +57,11 @@
           </div>
           {% endif %}
 
-          <form method="POST" id="loginForm" class="login-form">
+          <form method="POST" id="loginForm" class="login-form"
+            data-loading-label="{{ login_page.loading_label }}" data-success-label="{{ login_page.success_label }}">
             <div class="field-group">
               <label for="password">
-                Password
+                {{ login_page.password_label }}
               </label>
 
               <div class="password-field">
@@ -73,7 +74,7 @@
                 </div>
 
                 <input id="password" type="password" name="password" required autocomplete="current-password"
-                  placeholder="Password admin" autofocus />
+                  placeholder="{{ login_page.password_placeholder }}" autofocus />
 
                 <button type="button" id="togglePassword" class="icon-button" aria-label="Tampilkan password">
                   <svg id="eyeOpen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
@@ -101,13 +102,13 @@
                 <path class="spinner-fill" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"></path>
               </svg>
 
-              <span id="loginButtonText">Masuk Dashboard</span>
+              <span id="loginButtonText">{{ login_page.submit_label }}</span>
             </button>
           </form>
 
           <div class="admin-note">
             <p>
-              Akses terbatas untuk tim CS.
+              {{ login_page.access_note }}
             </p>
           </div>
         </div>
@@ -119,58 +120,7 @@
     </div>
   </main>
 
-  <script>
-    const passwordInput = document.getElementById("password");
-    const togglePassword = document.getElementById("togglePassword");
-    const eyeOpen = document.getElementById("eyeOpen");
-    const eyeClosed = document.getElementById("eyeClosed");
-
-    const loginForm = document.getElementById("loginForm");
-    const loginButton = document.getElementById("loginButton");
-    const loginCard = document.getElementById("loginCard");
-    const loginButtonText = document.getElementById("loginButtonText");
-    const loadingIcon = document.getElementById("loadingIcon");
-    let isSubmitting = false;
-
-    togglePassword.addEventListener("click", function () {
-      const isPasswordHidden = passwordInput.type === "password";
-
-      passwordInput.type = isPasswordHidden ? "text" : "password";
-
-      eyeOpen.classList.toggle("hidden", isPasswordHidden);
-      eyeClosed.classList.toggle("hidden", !isPasswordHidden);
-
-      togglePassword.setAttribute(
-        "aria-label",
-        isPasswordHidden ? "Sembunyikan password" : "Tampilkan password"
-      );
-
-      passwordInput.focus();
-    });
-
-    loginForm.addEventListener("submit", function (event) {
-      if (isSubmitting) {
-        event.preventDefault();
-        return;
-      }
-
-      event.preventDefault();
-      isSubmitting = true;
-
-      loginCard.classList.add("is-loading");
-      loginButton.disabled = true;
-      loadingIcon.classList.remove("hidden");
-      loginButtonText.textContent = "Memverifikasi...";
-
-      window.setTimeout(function () {
-        loginButtonText.textContent = "Membuka dashboard...";
-        loginForm.submit();
-      }, 650);
-    });
-
-    document.getElementById("current-year").textContent =
-      new Date().getFullYear();
-  </script>
+  <script src="{{ url_for('static', filename='js/modules/auth.js') }}?v={{ static_version }}" defer></script>
 </body>
 
 </html>

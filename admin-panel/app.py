@@ -112,6 +112,17 @@ app.secret_key = SECRET_KEY
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
 STATIC_VERSION = "202608150400"
+LOGIN_PAGE = {
+    'title': 'Masuk ke Closingin AI',
+    'kicker': 'Admin Panel',
+    'password_label': 'Password',
+    'password_placeholder': 'Password admin',
+    'submit_label': 'Masuk Dashboard',
+    'loading_label': 'Memverifikasi...',
+    'success_label': 'Membuka dashboard...',
+    'access_note': 'Akses terbatas untuk tim CS.',
+    'invalid_password_message': 'Password salah!',
+}
 
 @app.context_processor
 def inject_static_version():
@@ -169,8 +180,8 @@ def login():
             logger.info(f"Admin login dari {request.remote_addr}")
             return redirect(url_for('dashboard'))
         logger.warning(f"Login gagal dari {request.remote_addr}")
-        return render_template('login.html', error='Password salah!')
-    return render_template('login.html')
+        return render_template('login.html', login_page=LOGIN_PAGE, error=LOGIN_PAGE['invalid_password_message'])
+    return render_template('login.html', login_page=LOGIN_PAGE)
 
 @app.route('/logout')
 def logout():
