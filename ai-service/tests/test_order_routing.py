@@ -39,12 +39,16 @@ class OrderRoutingRegressionTest(unittest.TestCase):
         if payment:
             self.assertIn("Siap Kak", content)
         self.assertIn(package, content)
-        self.assertIn("Nama:", content)
+        self.assertIn("nama penerima", content.lower())
+        self.assertIn("nomor HP", content)
+        self.assertIn("alamat lengkap", content.lower())
+        self.assertNotIn("Nama:\n", content)
 
         if payment:
-            self.assertIn(f"Pembayaran: {payment}", content)
+            self.assertIn(payment, content)
         else:
-            self.assertIn("Pembayaran: COD/TRF", content)
+            self.assertIn("COD", content)
+            self.assertIn("transfer", content.lower())
 
     def test_generic_order_interest_uses_promo_order_form(self):
         for message in ["mau order kak", "kak, mau order sukumba"]:
@@ -58,7 +62,6 @@ class OrderRoutingRegressionTest(unittest.TestCase):
                 self.assertIn("Alamat Jalan:", content)
                 self.assertIn("Pembayaran: COD/TRF", content)
                 self.assertIn("Paket: 1 box / 2 box", content)
-                self.assertIn("Keluhan:", content)
 
     def test_order_how_to_with_nya_goes_to_order_form(self):
         for message in ["terus cara ordernya gimana?", "cara pesannya gimana kak?"]:
@@ -93,7 +96,9 @@ class OrderRoutingRegressionTest(unittest.TestCase):
             with self.subTest(message=message):
                 payload = self.ask(message)
                 self.assert_order_form_reply(payload, package)
-                self.assertIn("Pembayaran: COD/TRF", payload["choices"][0]["message"]["content"])
+                content = payload["choices"][0]["message"]["content"]
+                self.assertIn("COD", content)
+                self.assertIn("transfer", content.lower())
 
     def test_payment_only_still_asks_for_package(self):
         for message in ["COD bisa kak?", "halo kak\nbisa COD ngga kak?"]:
@@ -118,8 +123,7 @@ class OrderRoutingRegressionTest(unittest.TestCase):
         content = payload["choices"][0]["message"]["content"]
         self.assertEqual(payload["_meta"]["intent"], "payment_info")
         self.assertEqual(payload["_meta"]["agent"], "payment_method_agent")
-        self.assertIn("BCA", content)
-        self.assertIn("0463343991", content)
+        self.assertIn("rekening belum dikonfigurasi", content.lower())
 
     def test_order_form_requests_confirmation_then_accepts_yes(self):
         form = """Nama: Agus Harimurti Yudhoyono
@@ -148,10 +152,40 @@ Provinsi: DKI Jakarta"""
         final = confirmed["choices"][0]["message"]["content"]
         self.assertEqual(confirmed["_meta"]["agent"], "order_confirmation_yes_agent")
         self.assertTrue(
-            ("Total Transfer" in final and "BCA" in final and "0463343991" in final)
+            ("Total Transfer" in final and "rekening belum dikonfigurasi" in final.lower())
             or "CS Syifa cekkan manual dulu" in final
         )
         self.assertIn("lanjutkan untuk diproses", final)
+
+
+    def test_free_text_order_update_after_package_choice_becomes_confirmation(self):
+        first = self.ask("Mau order 1 box Cod min")
+        first_meta = first["_meta"]
+        self.assertEqual(first_meta["profile_updates"]["pending_slot"], "order_form")
+        self.assertEqual(first_meta["profile_updates"]["pending_order_payment"], "COD")
+        self.assertIn("SUKUMBA 1 box", first_meta["profile_updates"]["pending_order_product"])
+
+        profile = dict(first_meta["profile_updates"])
+        payload = self.ask(
+            "Ridho 081390277240 jalan perwira nomor 22 kec pwt timur kab banyumas prov jateng",
+            profile=profile,
+        )
+        content = payload["choices"][0]["message"]["content"]
+        meta = payload["_meta"]
+        updates = meta["profile_updates"]
+
+        self.assertEqual(meta["intent"], "order_form")
+        self.assertEqual(meta["agent"], "order_form_update_agent")
+        self.assertEqual(updates["pending_slot"], "order_confirmation")
+        self.assertEqual(updates["pending_order_name"], "Ridho")
+        self.assertEqual(updates["pending_order_phone"], "6281390277240")
+        self.assertEqual(updates["pending_order_district"], "Purwokerto Timur")
+        self.assertEqual(updates["pending_order_city"], "Banyumas")
+        self.assertEqual(updates["pending_order_province"], "Jawa Tengah")
+        self.assertIn("Jalan Perwira Nomor 22", content)
+        self.assertIn("SUKUMBA 1 box", content)
+        self.assertIn("COD", content)
+        self.assertIn("Kalau sudah benar", content)
 
     def test_compact_direct_order_goes_to_confirmation(self):
         payload = self.ask("Nama Rina HP 08123456789 Alamat Cibinong Bogor Jawa Barat mau 2 box transfer")
@@ -208,7 +242,7 @@ Provinsi: DKI Jakarta"""
         self.assertEqual(chosen["_meta"]["agent"], "order_payment_answer_agent")
         self.assertEqual(chosen["_meta"]["profile_updates"]["pending_order_payment"], "TRF")
         self.assertEqual(chosen["_meta"]["profile_updates"]["pending_slot"], "order_confirmation")
-        self.assertIn("pembayaran saya catat", chosen["choices"][0]["message"]["content"].lower())
+        self.assertIn("pembayaran syifa catat", chosen["choices"][0]["message"]["content"].lower())
 
     def test_order_confirmation_no_asks_for_revision(self):
         profile = {
@@ -250,7 +284,7 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
         return response.get_json()
 
     def test_thank_you_variants_route_to_closing(self):
-        for message in ["terimakasih", "trims", "tks", "nuhun", "suwun", "matur suwun", "mksh", "mks", "makasi"]:
+        for message in ["terimakasih", "trims", "tks", "tq", "tengkyu", "maaciw kak", "maksih", "nuhun", "hatur nuhun", "suwun", "matur suwun", "mksh", "mks", "makasi", "cukup dulu kak", "nanti saya chat lagi"]:
             with self.subTest(message=message):
                 payload = self.ask(message)
                 content = payload["choices"][0]["message"]["content"]
@@ -259,11 +293,49 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
                 self.assertIn("Sama-sama Kak", content)
                 self.assertNotIn("Hallo Kak, salam kenal", content)
 
+    def test_thank_you_after_greeting_uses_chat_context(self):
+        history = [
+            {"role": "user", "content": "assalamualaikum"},
+            {"role": "assistant", "content": "Waalaikumsalam Kak, dengan Syifa dari CS Sukumba ya. Mau tanya info produk atau konsultasi keluhan dulu?"},
+        ]
+        response = self.client.post(
+            "/ai-chat",
+            json={
+                "content": "terimakasih",
+                "history": history,
+                "profile": {"active_flow": "triage", "active_stage": "awaiting_choice"},
+                "userNumber": "6281390277240",
+                "knowledgeContext": "",
+                "companyInfo": {},
+                "photoCatalog": [],
+            },
+            headers={"X-Internal-Key": ai_service_v2.INTERNAL_API_KEY},
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        content = payload["choices"][0]["message"]["content"]
+
+        self.assertEqual(payload["_meta"]["intent"], "closing")
+        self.assertEqual(payload["_meta"]["agent"], "closing_agent")
+        self.assertIn("Sama-sama Kak", content)
+        self.assertIn("Ada lagi yang bisa dibantu", content)
+        self.assertNotIn("Pesanan Kakak Syifa teruskan untuk diproses", content)
+        self.assertNotIn("form order", content.lower())
+
+    def test_batched_salam_and_thanks_replies_with_salam_and_context(self):
+        payload = self.ask("assalamualaikum\nterimakasih", profile={"active_flow": "triage"})
+        content = payload["choices"][0]["message"]["content"]
+
+        self.assertEqual(payload["_meta"]["intent"], "closing")
+        self.assertIn("Waalaikumsalam Kak", content)
+        self.assertIn("Sama-sama Kak", content)
+        self.assertNotIn("Pesanan Kakak Syifa teruskan untuk diproses", content)
+
     def test_thank_you_reply_matches_active_flow(self):
         cases = [
             ({"active_flow": "consultation"}, "Semoga penjelasannya membantu"),
             ({"active_flow": "male_health"}, "Semoga penjelasannya membantu"),
-            ({"active_flow": "order"}, "Pesanan Kakak segera kami proses"),
+            ({"active_flow": "order"}, "Kalau mau lanjut order"),
             ({"active_flow": "product_info"}, "Ada lagi yang bisa dibantu"),
         ]
         for profile, expected in cases:
@@ -288,7 +360,13 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
             },
             headers={"X-Internal-Key": ai_service_v2.INTERNAL_API_KEY},
         ).get_json()
-        self.assertIn("Pesanan Kakak segera kami proses", payload["choices"][0]["message"]["content"])
+        self.assertIn("Pesanan Kakak Syifa teruskan untuk diproses", payload["choices"][0]["message"]["content"])
+
+    def test_thank_you_does_not_claim_processing_for_order_flow_without_completion(self):
+        content = self.ask("makasi kak", profile={"active_flow": "order"})["choices"][0]["message"]["content"]
+        self.assertIn("Sama-sama Kak", content)
+        self.assertIn("Kalau mau lanjut order", content)
+        self.assertNotIn("Pesanan Kakak Syifa teruskan untuk diproses", content)
 
     def test_thank_you_does_not_claim_processing_when_order_form_is_pending(self):
         profile = {
@@ -301,7 +379,7 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
         self.assertIn("Sama-sama Kak", content)
         self.assertIn("lanjut order", content)
         self.assertIn("kirim data", content)
-        self.assertNotIn("Pesanan Kakak segera kami proses", content)
+        self.assertNotIn("Pesanan Kakak Syifa teruskan untuk diproses", content)
 
     def test_thank_you_does_not_claim_processing_when_package_choice_is_pending(self):
         profile = {
@@ -312,7 +390,7 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
         }
         content = self.ask("makasih kak", profile=profile)["choices"][0]["message"]["content"]
         self.assertIn("pilih paket 1 box atau 2 box", content)
-        self.assertNotIn("Pesanan Kakak segera kami proses", content)
+        self.assertNotIn("Pesanan Kakak Syifa teruskan untuk diproses", content)
 
     def test_thank_you_keeps_processing_reply_after_completed_order(self):
         profile = {
@@ -322,7 +400,7 @@ class ClosingRoutingRegressionTest(unittest.TestCase):
             "pending_slot": "none",
         }
         content = self.ask("terimakasih", profile=profile)["choices"][0]["message"]["content"]
-        self.assertIn("Pesanan Kakak segera kami proses", content)
+        self.assertIn("Pesanan Kakak Syifa teruskan untuk diproses", content)
 
 
 class GreetingRoutingRegressionTest(unittest.TestCase):
@@ -346,27 +424,27 @@ class GreetingRoutingRegressionTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return response.get_json()
 
-    def assert_human_greeting(self, content, opening="Halo Kak, salam kenal ini dengan CS Syifa."):
+    def assert_human_greeting(self, content, opening="Halo Kak, dengan Syifa dari CS Sukumba ya."):
         self.assertIn(opening, content)
-        self.assertIn("Ada keluhan yang bisa Syifa bantu hari ini?", content)
+        self.assertIn("Mau tanya info produk atau konsultasi keluhan dulu?", content)
         self.assertNotIn("PROMO", content)
         self.assertNotIn("Alamat Jalan:", content)
         self.assertNotIn("Pembayaran: COD/TRF", content)
 
     def test_short_greetings_use_human_greeting(self):
         cases = [
-            ("P", "Halo Kak, salam kenal ini dengan CS Syifa."),
-            ("Halo kak", "Halo Kak, salam kenal ini dengan CS Syifa."),
-            ("hai", "Halo Kak, salam kenal ini dengan CS Syifa."),
-            ("pagi", "Pagi Kak, salam kenal ini dengan CS Syifa."),
-            ("siang", "Siang Kak, salam kenal ini dengan CS Syifa."),
-            ("sore", "Sore Kak, salam kenal ini dengan CS Syifa."),
-            ("malam", "Malam Kak, salam kenal ini dengan CS Syifa."),
-            ("selamat pagi", "Pagi Kak, salam kenal ini dengan CS Syifa."),
-            ("selamat siang", "Siang Kak, salam kenal ini dengan CS Syifa."),
-            ("selamat sore", "Sore Kak, salam kenal ini dengan CS Syifa."),
-            ("selamat malam", "Malam Kak, salam kenal ini dengan CS Syifa."),
-            ("min", "Halo Kak, salam kenal ini dengan CS Syifa."),
+            ("P", "Halo Kak, dengan Syifa dari CS Sukumba ya."),
+            ("Halo kak", "Halo Kak, dengan Syifa dari CS Sukumba ya."),
+            ("hai", "Halo Kak, dengan Syifa dari CS Sukumba ya."),
+            ("pagi", "Pagi Kak, dengan Syifa dari CS Sukumba ya."),
+            ("siang", "Siang Kak, dengan Syifa dari CS Sukumba ya."),
+            ("sore", "Sore Kak, dengan Syifa dari CS Sukumba ya."),
+            ("malam", "Malam Kak, dengan Syifa dari CS Sukumba ya."),
+            ("selamat pagi", "Pagi Kak, dengan Syifa dari CS Sukumba ya."),
+            ("selamat siang", "Siang Kak, dengan Syifa dari CS Sukumba ya."),
+            ("selamat sore", "Sore Kak, dengan Syifa dari CS Sukumba ya."),
+            ("selamat malam", "Malam Kak, dengan Syifa dari CS Sukumba ya."),
+            ("min", "Halo Kak, dengan Syifa dari CS Sukumba ya."),
         ]
         for message, opening in cases:
             with self.subTest(message=message):
@@ -374,22 +452,25 @@ class GreetingRoutingRegressionTest(unittest.TestCase):
                 self.assertEqual(payload["_meta"]["intent"], "greeting")
                 self.assert_human_greeting(payload["choices"][0]["message"]["content"], opening)
 
-    def test_assalamualaikum_min_uses_adapted_greeting_even_after_shipping_state(self):
+    def test_assalamualaikum_min_uses_context_after_shipping_state(self):
         payload = self.ask(
             "assalamualaikum min",
             profile={"active_flow": "shipping", "pending_slot": "shipping_location"},
         )
         self.assertEqual(payload["_meta"]["intent"], "greeting")
         content = payload["choices"][0]["message"]["content"]
-        self.assert_human_greeting(content, "Waalaikumsalam Kak, salam kenal ini dengan CS Syifa.")
-        self.assertNotIn("saya bantu cek ongkirnya", content.lower())
+        self.assertIn("Waalaikumsalam Kak", content)
+        self.assertIn("lanjut order", content)
+        self.assertIn("data yang kurang", content)
+        self.assertNotIn("salam kenal", content.lower())
+        self.assertNotIn("Alamat Jalan:", content)
 
-    def test_time_greeting_stays_greeting_after_order_state(self):
+    def test_time_greeting_uses_order_context_after_order_state(self):
         for message, opening in [
-            ("pagi", "Pagi Kak, salam kenal ini dengan CS Syifa."),
-            ("siang", "Siang Kak, salam kenal ini dengan CS Syifa."),
-            ("sore", "Sore Kak, salam kenal ini dengan CS Syifa."),
-            ("malam", "Malam Kak, salam kenal ini dengan CS Syifa."),
+            ("pagi", "Pagi Kak."),
+            ("siang", "Siang Kak."),
+            ("sore", "Sore Kak."),
+            ("malam", "Malam Kak."),
         ]:
             with self.subTest(message=message):
                 payload = self.ask(
@@ -400,10 +481,32 @@ class GreetingRoutingRegressionTest(unittest.TestCase):
                         "pending_slot": "order_form",
                     },
                 )
+                content = payload["choices"][0]["message"]["content"]
                 self.assertEqual(payload["_meta"]["intent"], "greeting")
-                self.assert_human_greeting(
-                    payload["choices"][0]["message"]["content"], opening
-                )
+                self.assertIn(opening, content)
+                self.assertIn("lanjut order", content)
+                self.assertIn("data yang kurang", content)
+                self.assertNotIn("salam kenal", content.lower())
+
+    def test_greeting_uses_consultation_and_product_context(self):
+        consult = self.ask(
+            "halo",
+            profile={
+                "active_flow": "consultation",
+                "pending_slot": "pain_detail",
+                "last_question_id": "ask_pain_detail",
+            },
+        )
+        consult_content = consult["choices"][0]["message"]["content"]
+        self.assertEqual(consult["_meta"]["intent"], "greeting")
+        self.assertIn("lanjutin konsultasinya", consult_content)
+        self.assertNotIn("salam kenal", consult_content.lower())
+
+        product = self.ask("hai", profile={"active_flow": "product_info"})
+        product_content = product["choices"][0]["message"]["content"]
+        self.assertEqual(product["_meta"]["intent"], "greeting")
+        self.assertIn("info Sukumba", product_content)
+        self.assertNotIn("form order", product_content.lower())
 
 
 class ProductInfoRoutingRegressionTest(unittest.TestCase):

@@ -187,7 +187,11 @@ def fetch_shipping_quote(location, raw_text='', config=None):
         'payment_method': shipping_payment_method_from_message(raw_text),
         'free_shipping': shipping_free_shipping_from_message(raw_text),
     }
-    response = requests.post(config.get('shipping_calculate_api'), json=payload, headers=headers, timeout=8)
+    try:
+        response = requests.post(config.get('shipping_calculate_api'), json=payload, headers=headers, timeout=8)
+    except requests.RequestException as exc:
+        return None, {'error': str(exc)}
+
     if not response.ok:
         return None, response.json() if response.headers.get('content-type', '').startswith('application/json') else {}
     return response.json(), None
@@ -240,7 +244,7 @@ def shipping_location_reply(
     if not quote:
         reply = (
             f"Untuk area {location.get('district')}, {location.get('city')}, {location.get('province')} belum terbaca di sistem ongkir saya, Kak. "
-            'Boleh kirim ulang nama kecamatan, kabupaten/kota, dan provinsinya sesuai alamat lengkap? Nanti CS Syifa bantu cekkan lagi.'
+            'Boleh kirim ulang nama kecamatan, kabupaten/kota, dan provinsinya sesuai alamat lengkap? Nanti Syifa bantu cekkan lagi.'
         )
         return reply, updates
 

@@ -35,14 +35,52 @@ def _title_place(value):
     return ' '.join(part.capitalize() if len(part) > 2 else part.upper() for part in text.split())
 
 
+def _expand_location_abbreviations(value):
+    text = re.sub(r'\s+', ' ', str(value or '').strip())
+    replacements = {
+        'pwt': 'purwokerto',
+        'pwt timur': 'purwokerto timur',
+        'pwt tmr': 'purwokerto timur',
+        'purwokerto tim': 'purwokerto timur',
+        'purwokerto tim.': 'purwokerto timur',
+        'purwokerto tmr': 'purwokerto timur',
+    }
+    lower = text.lower().strip(' ,.-')
+    return replacements.get(lower, text)
+
+
+def _extract_labeled_location_from_free_text(cleaned):
+    fields = {}
+    working = f' {cleaned} '
+
+    def pull(key, label_pattern, stop_pattern):
+        nonlocal working
+        pattern = rf'(?i)\b(?:{label_pattern})\.?\s+(.+?)(?=\s+\b(?:{stop_pattern})\.?\s+|$)'
+        match = re.search(pattern, working)
+        if not match:
+            return
+        value = _expand_location_abbreviations(match.group(1))
+        fields[key] = _title_place(value)
+        working = (working[:match.start()] + ' ' + working[match.end():]).strip()
+
+    pull('district', r'kec|kecamatan', r'kab|kabupaten|kota|prov|provinsi')
+    pull('city', r'kab|kabupaten|kota', r'prov|provinsi|kec|kecamatan')
+    pull('province', r'prov|provinsi', r'kec|kecamatan|kab|kabupaten|kota')
+    if fields.get('province'):
+        province_lower = fields['province'].lower()
+        fields['province'] = _PROVINCE_ALIASES.get(province_lower, fields['province'])
+    return fields, working.strip(' ,.-')
+
+
 def _free_text_order_fields(raw_text):
     text = html.unescape(str(raw_text or '')).strip()
     compact = re.sub(r'\s+', ' ', text)
     lower = compact.lower()
     has_package = bool(re.search(r'\b(1|2|satu|dua)\s*(?:box|bok|paket)\b', lower))
     has_payment = bool(re.search(r'\b(cod|tf|trf|transfer|bayar\s+di\s+tempat)\b', lower))
-    has_address_word = bool(re.search(r'\b(jalan|jln|jl\.?|nomor|no\.?|rt\.?|rw\.?|blok|desa|kelurahan|kecamatan|kabupaten|kota)\b', lower))
-    if not ((has_package or has_payment) and has_address_word):
+    has_phone = bool(re.search(r'\b(?:62|0)\d{9,14}\b', lower))
+    has_address_word = bool(re.search(r'\b(jalan|jln|jl\.?|nomor|no\.?|rt\.?|rw\.?|blok|desa|kelurahan|kec\.?|kecamatan|kab\.?|kabupaten|kota|prov\.?|provinsi)\b', lower))
+    if not (has_address_word and (has_package or has_payment or has_phone)):
         return {}
 
     cleaned = compact
@@ -56,14 +94,19 @@ def _free_text_order_fields(raw_text):
     cleaned = re.sub(r'\s+', ' ', cleaned).strip(' ,.-')
 
     fields = {}
+    labeled_location, cleaned = _extract_labeled_location_from_free_text(cleaned)
+    fields.update(labeled_location)
+
     for alias, canonical in sorted(_PROVINCE_ALIASES.items(), key=lambda item: len(item[0]), reverse=True):
+        if fields.get('province'):
+            break
         if re.search(rf'(?i)(?:^|[,\s]){re.escape(alias)}(?:$|[,\s])', cleaned):
             fields['province'] = canonical
             cleaned = re.sub(rf'(?i)(?:,\s*)?\b{re.escape(alias)}\b', ' ', cleaned)
             cleaned = re.sub(r'\s*,\s*', ', ', cleaned).strip(' ,.-')
             break
 
-    address_start = re.search(r'(?i)\b(jalan|jln|jl\.?|gang|gg\.?|komplek|perum|blok|dusun|desa|kelurahan|kecamatan)\b', cleaned)
+    address_start = re.search(r'(?i)\b(jalan|jln|jl\.?|gang|gg\.?|komplek|perum|blok|dusun|desa|kelurahan|kecamatan|kec\.?)\b', cleaned)
     prefix = ''
     address = cleaned
     if address_start:
@@ -387,13 +430,13 @@ def _payment_confirmation_instruction(order):
                 "Balas **COD** untuk bayar di tempat, atau **Transfer** untuk pembayaran via rekening."
             )
         return (
-            f"Data yang Kakak kirim sudah CS Syifa baca. Tinggal lengkapi **{missing_text}** ya Kak.\n\n"
-            "Kakak boleh kirim bagian yang kurang saja, tidak harus isi ulang semua format."
+            f"Data yang Kakak kirim sudah Syifa baca. Tinggal lengkapi **{missing_text}** ya Kak.\n\n"
+            "Kakak boleh kirim bebas saja, cukup bagian yang kurang. Tidak perlu ikuti format khusus."
         )
     return (
         "Mohon dicek kembali ya, Kak.\n\n"
-        "✅ Jika sudah benar, balas **Konfirmasi** atau **Setuju** agar pesanan segera kami proses.\n\n"
-        "✏️ Jika ada yang perlu diperbaiki, silakan kirim data yang benar.\n\n"
+        "✅ Kalau sudah benar, balas **Konfirmasi** atau **Setuju** ya Kak.\n\n"
+        "✏️ Kalau ada yang perlu diperbaiki, kirim bagian revisinya saja.\n\n"
         "❌ Jika ingin membatalkan pesanan, balas **Batal**."
     )
 
@@ -439,7 +482,7 @@ def _format_order_confirmation(order, shipping_quote_fn=None):
             )
 
     reply = (
-        "Terima kasih Kak, berikut kami rangkum data pesanan Kakak.\n\n"
+        "Siap Kak, data yang masuk Syifa rapikan dulu ya. Ini ringkasannya:\n\n"
         "━━━━━━━━━━━━━━━━━━\n"
         "📝 **KONFIRMASI PESANAN**\n"
         "━━━━━━━━━━━━━━━━━━\n\n"
@@ -498,7 +541,7 @@ def parse_order_confirmation(raw_text, detect_package_choice_fn, call_llm_fn=Non
     for key, value in free_text_fields.items():
         if key == 'address' and fields.get('address'):
             dirty_address = re.search(
-                r'\b(1|2|satu|dua)\s*(?:box|bok|paket)\b|\b(cod|tf|trf|transfer|bayar\s+di\s+tempat)\b',
+                r'\b(1|2|satu|dua)\s*(?:box|bok|paket)\b|\b(cod|tf|trf|transfer|bayar\s+di\s+tempat)\b|\b(kec\.?|kecamatan|kab\.?|kabupaten|prov\.?|provinsi)\b',
                 fields.get('address', ''),
                 re.IGNORECASE,
             )
@@ -510,8 +553,9 @@ def parse_order_confirmation(raw_text, detect_package_choice_fn, call_llm_fn=Non
     package, package_price = detect_package_choice_fn(text)
     local_has_phone = bool(_field_value(text, ['no hp', 'nomor hp', 'hp', 'wa', 'no wa', 'nomor wa', 'telepon', 'telp']) or re.search(r'\b(?:62|0)\d{9,14}\b', text))
     local_has_payment = bool(fields.get('payment') or _field_value(text, ['pembayaran', 'tf/cod', 'cod/tf', 'metode pembayaran']) or re.search(r'\b(cod|tf|trf|transfer|bayar\s+di\s+tempat)\b', text, re.IGNORECASE))
-    local_has_core = bool(fields.get('address') and (fields.get('name') or local_has_phone) and (package or local_has_payment))
-    if call_llm_fn and not local_has_core:
+    local_has_contact_address = bool(fields.get('address') and (fields.get('name') or local_has_phone))
+    local_has_core = bool(local_has_contact_address and (package or local_has_payment))
+    if call_llm_fn and not local_has_core and not local_has_contact_address:
         llm_fields = llm_parse_order(text, call_llm_fn)
         if isinstance(llm_fields, dict):
             for key, value in llm_fields.items():
@@ -666,7 +710,7 @@ def order_payment_required_reply():
 def order_payment_updated_reply(payment):
     display = _display_payment(payment)
     return (
-        f'Siap Kak, pembayaran saya catat: **{display}**.\n\n'
+        f'Siap Kak, pembayaran Syifa catat: **{display}**.\n\n'
         'Data pesanan lainnya sudah terbaca. Kalau sudah benar, balas **Setuju** atau **Konfirmasi** ya Kak.'
     )
 
@@ -686,7 +730,7 @@ def order_confirmation_answer(raw_text):
 def order_final_received_reply(profile):
     profile = profile if isinstance(profile, dict) else {}
     return (
-        'Siap Kak, terima kasih. Data pesanan Kakak sudah CS Syifa terima ya.\n\n'
+        'Siap Kak, terima kasih. Data pesanan Kakak sudah Syifa terima ya.\n\n'
         'Berikut ringkasannya:\n'
         f"Nama: {profile.get('pending_order_name') or '-'}\n"
         f"HP: {profile.get('pending_order_phone') or '-'}\n"
@@ -698,8 +742,8 @@ def order_final_received_reply(profile):
 
 
 def order_cancelled_reply():
-    return 'Baik Kak, pesanan CS Syifa batalkan dulu ya. Kalau nanti ingin order lagi, Kakak bisa kirim format order baru.'
+    return 'Baik Kak, pesanan Syifa batalkan dulu ya. Kalau nanti ingin order lagi, Kakak bisa kirim format order baru.'
 
 
 def order_revision_request_reply():
-    return 'Baik Kak, boleh kirimkan kembali data revisinya ya. Nanti CS Syifa cek ulang supaya pesanan tidak salah proses.'
+    return 'Baik Kak, boleh kirimkan kembali data revisinya ya. Nanti Syifa cek ulang supaya pesanan tidak salah proses.'

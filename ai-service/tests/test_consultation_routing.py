@@ -35,6 +35,28 @@ class ConsultationRoutingRegressionTest(unittest.TestCase):
                 self.assertNotIn("alamat jalan", content.lower())
                 self.assertNotIn("mendapatkan promo", content.lower())
 
+    def test_current_chest_pain_and_shortness_of_breath_precede_stale_pain_flow(self):
+        payload = self.ask(
+            "oiya kak, akhir akhir ini saya juga ngerasa dada sakit dan sesak napas",
+            history=[
+                {"role": "user", "content": "pegal linu di kaki kak"},
+                {"role": "assistant", "content": "Paling terasa di bagian mana dan sudah berapa lama Kak?"},
+            ],
+            profile={
+                "active_flow": "consultation",
+                "conversation_mode": "consultation",
+                "consultation_topic": "general_health",
+                "complaint": "pegal/linu di kaki",
+                "last_question_id": "ask_pain_detail",
+                "pending_slot": "pain_detail",
+            },
+        )
+        content = payload["choices"][0]["message"]["content"].lower()
+
+        self.assertIn("dokter", content)
+        self.assertIn("fasilitas kesehatan", content)
+        self.assertNotIn("bagian mana", content)
+
     def test_tingling_as_main_complaint_uses_tingling_label(self):
         payload = self.ask("ada kesemutan kak")
         content = payload["choices"][0]["message"]["content"]

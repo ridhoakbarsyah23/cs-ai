@@ -116,6 +116,7 @@ def route_order_flow(context: OrderFlowContext, deps: OrderFlowDeps) -> Optional
         elif re.search(r'\b(tf|trf|transfer)\b', raw_content, re.IGNORECASE):
             payment = 'TRF'
         reply = deps.package_choice_reply(raw_content, payment)
+        order_prefill = deps.order_prefill_for_choice(raw_content, payment)
         updates = {
             'active_flow': 'order',
             'active_stage': 'awaiting_order_form',
@@ -124,6 +125,14 @@ def route_order_flow(context: OrderFlowContext, deps: OrderFlowDeps) -> Optional
             'last_offer_type': 'order_form',
             'state_confidence': 'high',
         }
+        if order_prefill:
+            updates.update({
+                'pending_order_product': order_prefill.get('product') or '',
+                'pending_order_quantity': order_prefill.get('quantity') or '',
+                'pending_order_payment': order_prefill.get('payment') or '',
+                'pending_order_price': order_prefill.get('subtotal') or '',
+                'pending_order_total': '-',
+            })
         return _result(
             context,
             deps,
@@ -133,7 +142,7 @@ def route_order_flow(context: OrderFlowContext, deps: OrderFlowDeps) -> Optional
             profile_updates=updates,
             extra_meta={
                 'start_order': True,
-                'order_prefill': deps.order_prefill_for_choice(raw_content, payment),
+                'order_prefill': order_prefill,
             },
         )
 

@@ -48,24 +48,106 @@ def soften_repetitive_opening(text):
     return value.strip()
 
 
+def _humanize_pronouns(text):
+    value = str(text or '')
+    replacements = [
+        (r'\b[Ss]aya\s+CS\s+Sukumba\b', 'Syifa dari CS Sukumba'),
+        (r'\b[Ss]aya\s+CS\s+Syifa\b', 'Syifa'),
+        (r'\bCS\s+Syifa\s+bantu\b', 'Syifa bantu'),
+        (r'\bCS\s+Syifa\s+cek\b', 'Syifa cek'),
+        (r'\bCS\s+Syifa\s+akan\s+bantu\b', 'Syifa bantu'),
+        (r'\b[Ss]aya\b', 'Syifa'),
+    ]
+    for pattern, replacement in replacements:
+        value = re.sub(pattern, replacement, value)
+    return value
+
+
+def _humanize_stiff_phrases(text):
+    value = str(text or '')
+    replacements = [
+        (r'\bsilakan\b', 'boleh'),
+        (r'\bSilakan\b', 'Boleh'),
+        (r'\bmohon ditunggu\b', 'ditunggu sebentar ya'),
+        (r'\bMohon ditunggu\b', 'Ditunggu sebentar ya'),
+        (r'\bSaya pahami Kak\b', 'Syifa paham Kak'),
+        (r'\bSaya pahami\b', 'Syifa paham'),
+        (r'\bSyifa pahami Kak\b', 'Syifa paham Kak'),
+        (r'\bSyifa pahami\b', 'Syifa paham'),
+        (r'\bKita lanjut dari konsultasi tadi ya Kak\b', 'Kita lanjutin konsultasinya ya Kak'),
+        (r'\bKita lanjut dari obrolan tadi ya Kak\b', 'Kita lanjutin obrolannya ya Kak'),
+        (r'\bKita lanjut info Sukumba tadi ya\b', 'Kita lanjutin info Sukumba ya'),
+        (r'pegal linu atau pegal/linu', 'pegal/linu'),
+        (r'membantu mendukung', 'mendukung'),
+    ]
+    for pattern, replacement in replacements:
+        value = re.sub(pattern, replacement, value, flags=re.IGNORECASE)
+    return value
+
+
+def _soften_kak_repetition(text, max_per_paragraph=4):
+    paragraphs = []
+    for paragraph in str(text or '').split('\n\n'):
+        count = 0
+
+        def replace(match):
+            nonlocal count
+            count += 1
+            if count <= max_per_paragraph:
+                return match.group(0)
+            return ''
+
+        paragraph = re.sub(r'\bKak(?:ak)?\b,?\s*', replace, paragraph)
+        paragraph = re.sub(r'\s+([,.!?])', r'\1', paragraph)
+        paragraph = re.sub(r' {2,}', ' ', paragraph).strip()
+        paragraphs.append(paragraph)
+    return '\n\n'.join(paragraphs)
+
+
+def _split_overlong_sentences(text, max_sentence_chars=260):
+    parts = []
+    for paragraph in str(text or '').split('\n\n'):
+        if len(paragraph) <= max_sentence_chars or '\n' in paragraph:
+            parts.append(paragraph)
+            continue
+        softened = re.sub(r',\s+serta\s+', '. Selain itu, ', paragraph, count=1)
+        softened = re.sub(r'\.\s+(?=Aturan|Kalau|Boleh|Untuk)', '.\n', softened)
+        parts.append(softened)
+    return '\n\n'.join(parts)
+
+
+def humanize_cs_reply(text, intent='general'):
+    value = str(text or '').strip()
+    if not value:
+        return value
+    value = _humanize_pronouns(value)
+    value = _humanize_stiff_phrases(value)
+    value = soften_repetitive_opening(value)
+    if intent not in {'order', 'order_form'}:
+        value = _split_overlong_sentences(value)
+        value = _soften_kak_repetition(value)
+    value = re.sub(r'[ \t]+\n', '\n', value)
+    value = re.sub(r'\n{3,}', '\n\n', value)
+    return value.strip()
+
+
 def guard_reply(reply, intent='general', greeting_reply=None):
     text = html.unescape(str(reply or '')).strip()
     for pattern, replacement in BENEFIT_CLAIM_REPLACEMENTS:
         text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
     if not text or any(re.search(pattern, text, re.IGNORECASE) for pattern in BAD_REPLY_PATTERNS):
         if intent == 'identity':
-            return "Saya CS Sukumba, Kak. Saya bantu info produk dan konsultasi seputar stamina/kesehatan pria dengan bahasa yang tetap nyaman."
+            return humanize_cs_reply("Saya CS Sukumba, Kak. Saya bantu info produk dan konsultasi seputar stamina/kesehatan pria dengan bahasa yang tetap nyaman.", intent)
         if intent == 'greeting':
-            return greeting_reply() if greeting_reply else "Halo Kak, dengan CS Syifa ya."
+            fallback = greeting_reply() if greeting_reply else "Halo Kak, dengan CS Syifa ya."
+            return humanize_cs_reply(fallback, intent)
         if intent == 'closing':
-            return "Siap Kak, terima kasih. Kalau butuh bantuan lagi, tinggal chat saja."
-        return "Siap Kak. Mau lanjut tanya produk Sukumba atau konsultasi dulu?"
+            return humanize_cs_reply("Siap Kak, terima kasih. Kalau butuh bantuan lagi, tinggal chat saja.", intent)
+        return humanize_cs_reply("Siap Kak. Mau lanjut tanya produk Sukumba atau konsultasi dulu?", intent)
 
     text = re.sub(r'\b[Kk]amu\b', 'Kakak', text)
     text = re.sub(r'\bAnda\b', 'Kakak', text)
-    text = soften_repetitive_opening(text)
-    text = re.sub(r'[ \t]+\n', '\n', text)
-    return text
+    return humanize_cs_reply(text, intent)
 
 
 def clean_panel_prompt(prompt):

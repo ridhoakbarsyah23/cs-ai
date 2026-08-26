@@ -29,8 +29,8 @@ Sambil nunggu Syifa hitungin total sama ongkirnya, kalau boleh tahu Kakak ada ke
 
 def promo_greeting_opening(raw_text):
     if re.search(r'assalamu?alaikum|assalamualaikum', str(raw_text or ''), re.IGNORECASE):
-        return "Waalaikumsalam Kak, salam kenal ini dengan CS Syifa. 👋"
-    return "Halo Kak, salam kenal ini dengan CS Syifa. 👋"
+        return "Waalaikumsalam Kak, dengan Syifa dari CS Sukumba ya. 👋"
+    return "Halo Kak, dengan Syifa dari CS Sukumba ya. 👋"
 
 
 def promo_greeting_form(raw_text=''):
@@ -40,19 +40,19 @@ def promo_greeting_form(raw_text=''):
 def greeting(raw_text, greeting_label):
     label = str(greeting_label or 'Halo').strip().lower()
     if label == 'salam':
-        opening = "Waalaikumsalam Kak, salam kenal ini dengan CS Syifa. 👋"
+        opening = "Waalaikumsalam Kak, dengan Syifa dari CS Sukumba ya. 👋"
     elif label == 'pagi':
-        opening = "Pagi Kak, salam kenal ini dengan CS Syifa. 👋"
+        opening = "Pagi Kak, dengan Syifa dari CS Sukumba ya. 👋"
     elif label == 'siang':
-        opening = "Siang Kak, salam kenal ini dengan CS Syifa. 👋"
+        opening = "Siang Kak, dengan Syifa dari CS Sukumba ya. 👋"
     elif label == 'sore':
-        opening = "Sore Kak, salam kenal ini dengan CS Syifa. 👋"
+        opening = "Sore Kak, dengan Syifa dari CS Sukumba ya. 👋"
     elif label == 'malam':
-        opening = "Malam Kak, salam kenal ini dengan CS Syifa. 👋"
+        opening = "Malam Kak, dengan Syifa dari CS Sukumba ya. 👋"
     else:
-        opening = "Halo Kak, salam kenal ini dengan CS Syifa. 👋"
+        opening = "Halo Kak, dengan Syifa dari CS Sukumba ya. 👋"
 
-    return f"{opening} Ada keluhan yang bisa Syifa bantu hari ini?"
+    return f"{opening} Mau tanya info produk atau konsultasi keluhan dulu?"
 
 
 def ask_complaint_general():
@@ -123,7 +123,14 @@ def order_form(intro=None):
     )
 
 
-def transfer_info(payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
+PAYMENT_INFO_UNCONFIGURED = (
+    'Informasi rekening belum dikonfigurasi. '
+    'CS Syifa akan bantu konfirmasi rekening pembayaran yang aktif ya Kak.'
+)
+
+
+def transfer_info(payment_info=PAYMENT_INFO_UNCONFIGURED):
+    payment_info = payment_info or PAYMENT_INFO_UNCONFIGURED
     return (
         f"{payment_info}\n\n"
         "Kalau sudah transfer, sertakan bukti transaksinya di sini ya Kak.\n"
@@ -208,8 +215,8 @@ def isi_box(gram):
         gram_text = gram if re.search(r'\b(gr|gram)\b', gram, re.IGNORECASE) else f"{gram} gram"
         return f"Isi 1 box SUKUMBA {gram_text}, Kak. Aturan minumnya 2 x 2 sendok makan per hari sesudah makan untuk pemulihan."
     return (
-        "Untuk isi/berat per box SUKUMBA, data gramnya belum tercantum di sistem saya, Kak. "
-        "Supaya tidak salah info, saya cekkan dulu ke admin ya."
+        "Untuk isi/berat per box SUKUMBA, data gramnya belum tercantum di sistem Syifa, Kak. "
+        "Supaya tidak salah info, Syifa cekkan dulu ke admin ya."
     )
 
 
@@ -222,7 +229,7 @@ def estimasi_pengiriman():
 
 def ongkir_info():
     return (
-        "Boleh Kak, saya bantu cek ongkirnya ya. "
+        "Boleh Kak, Syifa bantu cek ongkirnya ya. "
         "Boleh kirim kecamatan, kabupaten/kota, dan provinsi tujuan dulu? "
         "Contoh: Cibinong, Kabupaten Bogor, Jawa Barat."
     )
@@ -238,6 +245,6 @@ def kurir_ongkir():
 
 def testimoni_offer():
     return (
-        "Boleh Kak, saya kirimkan testimoni customer SUKUMBA ya.\n\n"
-        "Kalau Kakak mau, setelah itu saya bantu jelaskan manfaat atau aturan minumnya."
+        "Boleh Kak, Syifa kirimkan testimoni customer SUKUMBA ya.\n\n"
+        "Kalau Kakak mau, setelah itu Syifa bantu jelaskan manfaat atau aturan minumnya."
     )

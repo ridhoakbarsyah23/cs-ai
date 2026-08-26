@@ -4,6 +4,12 @@ import html
 import re
 
 
+PAYMENT_INFO_UNCONFIGURED = (
+    'Informasi rekening belum dikonfigurasi. '
+    'Syifa akan bantu konfirmasi rekening pembayaran yang aktif ya Kak.'
+)
+
+
 def compact_text(raw_text):
     text = html.unescape(str(raw_text or '')).lower().strip()
     text = re.sub(r'\s+', ' ', text)
@@ -49,7 +55,8 @@ def is_payment_method_question(raw_text):
         or re.fullmatch(r'((untuk|mau)\s+)?(cod|tf|transfer|trf|bayar|pembayaran|cod bisa|tf bisa|transfer bisa)( kak)?', lower)
     )
 
-def transfer_info_reply(payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
+def transfer_info_reply(payment_info=PAYMENT_INFO_UNCONFIGURED):
+    payment_info = payment_info or PAYMENT_INFO_UNCONFIGURED
     return (
         "Bisa transfer ke rekening berikut ya Kak:\n\n"
         f"{payment_info}\n\n"
@@ -60,11 +67,12 @@ def transfer_info_reply(payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n046334399
 def transfer_followup_reply():
     return (
         "Siap Kak, terima kasih. Setelah transfer, boleh kirim bukti transaksinya di sini ya. "
-        "Nanti CS Syifa bantu teruskan untuk diproses."
+        "Nanti Syifa bantu teruskan untuk diproses."
     )
 
 
-def payment_method_reply(raw_text, payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'):
+def payment_method_reply(raw_text, payment_info=PAYMENT_INFO_UNCONFIGURED):
+    payment_info = payment_info or PAYMENT_INFO_UNCONFIGURED
     lower = compact_text(raw_text)
     asks_cod = re.search(r'\b(cod|bayar\s+di\s+tempat)\b', lower)
     asks_transfer = re.search(r'\b(tf|transfer|trf|rekening|rek|norek|no\s*rek|nomor\s*rekening)\b', lower)
@@ -76,20 +84,20 @@ def payment_method_reply(raw_text, payment_info='BCA a.n. ARYANNA HASNA KHUMAIRA
     if asks_cod and asks_transfer:
         return (
             "Bisa Kak, pembayaran tersedia COD dan transfer. Untuk COD, bayarnya ke kurir saat paket sampai; "
-            "total akhirnya CS Syifa bantu hitungkan setelah alamat lengkap karena ongkir dan biaya COD menyesuaikan wilayah.\n\n"
+            "total akhirnya Syifa bantu hitungkan setelah alamat lengkap karena ongkir dan biaya COD menyesuaikan wilayah.\n\n"
             + transfer_info_reply(payment_info)
         )
     if asks_cod:
         return (
             "Bisa COD ya Kak. Nanti bayarnya ke kurir saat paket sampai. "
-            "Total akhirnya CS Syifa bantu hitungkan setelah alamat lengkap, karena ongkir dan biaya COD menyesuaikan wilayah.\n\n"
+            "Total akhirnya Syifa bantu hitungkan setelah alamat lengkap, karena ongkir dan biaya COD menyesuaikan wilayah.\n\n"
             "Kalau mau lanjut, Kakak boleh pilih paket 1 box atau 2 box, lalu kirim alamat lengkap dulu ya."
         )
     if asks_transfer:
         return transfer_info_reply(payment_info)
     return (
         "Bisa Kak, pembayaran tersedia COD dan transfer. "
-        "Kalau Kakak mau order, CS Syifa bantu arahkan pilih paket dan cek totalnya."
+        "Kalau Kakak mau order, Syifa bantu arahkan pilih paket dan cek totalnya."
     )
 
 
@@ -205,9 +213,9 @@ def _digestive_package_recommendation(context):
     detail_text = f' dengan keluhan {detail}' if detail else ''
     trigger_text = f' yang sering kepicu {trigger}' if trigger else ''
     return (
-        f"Kalau konteksnya maag/asam lambung{detail_text}{trigger_text}, Sukumba saya posisikan sebagai support stamina dan daya tahan tubuh ya Kak, bukan pengganti obat lambung.\n\n"
+        f"Kalau konteksnya maag/asam lambung{detail_text}{trigger_text}, Syifa posisikan Sukumba sebagai support stamina dan daya tahan tubuh ya Kak, bukan pengganti obat lambung.\n\n"
         "Untuk mulai coba, lebih aman 1 box dulu dan diminum 2x sehari sesudah makan. Tetap jaga makan teratur, kurangi kopi/pedas/asam dulu, dan jangan rebahan 2-3 jam setelah makan. "
-        "Kalau ada sesak, muntah darah, BAB hitam, muntah terus, nyeri berat, atau berat badan turun, sebaiknya periksa ke tenaga medis. Mau saya bantu proses 1 box dulu, Kak?"
+        "Kalau ada sesak, muntah darah, BAB hitam, muntah terus, nyeri berat, atau berat badan turun, sebaiknya periksa ke tenaga medis. Mau Syifa bantu proses 1 box dulu, Kak?"
     )
 
 
@@ -265,9 +273,9 @@ def _male_vitality_package_recommendation(context):
         detail = 'vitalitas pria'
         focus = 'support stamina dan vitalitas pria'
     return (
-        f"Kalau konteksnya {detail}, Sukumba saya posisikan untuk {focus}, bukan obat kuat instan ya Kak.\n\n"
-        "Untuk program rutin saya lebih rekomendasikan 2 box promo supaya stoknya cukup dan lebih hemat. "
-        "Kalau Kakak mau coba ringan dulu, 1 box juga bisa. Mau saya bantu arahkan 1 box dulu atau 2 box promo?"
+        f"Kalau konteksnya {detail}, Syifa posisikan Sukumba untuk {focus}, bukan obat kuat instan ya Kak.\n\n"
+        "Untuk program rutin, Syifa lebih rekomendasikan 2 box promo supaya stoknya cukup dan lebih hemat. "
+        "Kalau Kakak mau coba ringan dulu, 1 box juga bisa. Mau Syifa bantu arahkan 1 box dulu atau 2 box promo?"
     )
 
 
@@ -277,7 +285,7 @@ def _pain_package_recommendation(context):
     timing_text = f' terutama saat {timing}' if timing else ''
     long_or_frequent = bool(re.search(r'\b\d{1,2}\s*(minggu|bulan|tahun|thn|th)\b|\bsering\b|\brutin\b|\bkambuh\b', context))
     if area == 'lutut':
-        package_line = 'Untuk awal saya sarankan 1 box dulu, Kak. Kalau lututnya sudah sering kambuh atau aktivitas harian banyak naik-turun tangga, 2 box promo lebih pas untuk pemakaian lanjutan.'
+        package_line = 'Untuk awal, Syifa sarankan 1 box dulu, Kak. Kalau lututnya sudah sering kambuh atau aktivitas harian banyak naik-turun tangga, 2 box promo lebih pas untuk pemakaian lanjutan.'
         return (
             f"Kalau fokusnya pegal/linu di lutut{timing_text} dan tidak ada tanda berat, arahnya bisa mulai dari support pemulihan badan sambil aktivitas lutut jangan dipaksa dulu.\n\n"
             f"{package_line} Sukumba diminum 2x sehari sesudah makan. Mau mulai 1 box dulu atau ambil 2 box promo?"
@@ -285,7 +293,7 @@ def _pain_package_recommendation(context):
     if area in {'pinggang', 'punggung'}:
         return (
             f"Kalau keluhannya di {area}{timing_text} dan tidak ada tanda berat, biasanya perlu dibantu dari istirahat cukup, kurangi posisi yang memicu, dan jangan angkat berat dulu.\n\n"
-            "Saran saya mulai 1 box dulu untuk lihat respons badan. Kalau keluhannya sering muncul saat kerja/aktivitas atau sudah beberapa minggu, 2 box promo lebih hemat untuk pemakaian rutin. Mau mulai 1 box dulu atau 2 box promo?"
+            "Saran Syifa, mulai 1 box dulu untuk lihat respons badan. Kalau keluhannya sering muncul saat kerja/aktivitas atau sudah beberapa minggu, 2 box promo lebih hemat untuk pemakaian rutin. Mau mulai 1 box dulu atau 2 box promo?"
         )
     if area in {'betis', 'kaki', 'telapak kaki'}:
         return (
@@ -295,16 +303,16 @@ def _pain_package_recommendation(context):
     if area == 'bahu/tangan':
         return (
             f"Kalau keluhannya di bahu/tangan{timing_text} dan tidak ada tanda berat, sementara hindari beban berlebih dan gerakan yang memicu dulu ya Kak.\n\n"
-            "Sukumba bisa dibantu sebagai support stamina dan badan terasa lebih enak saat aktivitas. Saya sarankan 1 box dulu; kalau keluhan sering berulang, 2 box promo lebih hemat untuk rutin. Mau mulai yang 1 box dulu?"
+            "Sukumba bisa jadi support stamina dan badan terasa lebih enak saat aktivitas. Syifa sarankan 1 box dulu; kalau keluhan sering berulang, 2 box promo lebih hemat untuk rutin. Mau mulai yang 1 box dulu?"
         )
     if area in {'sendi', 'otot'}:
         return (
             f"Kalau keluhan pegal/linu lebih terasa di {area}{timing_text} dan tidak ada tanda berat, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa, dan support pemulihan badan.\n\n"
-            "Sukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. Untuk awal saya sarankan 1 box dulu. Kalau keluhan sering kambuh atau sudah beberapa minggu, 2 box promo lebih pas untuk pemakaian lanjutan. Mau mulai 1 box atau 2 box promo?"
+            "Sukumba bisa jadi support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. Untuk awal, Syifa sarankan 1 box dulu. Kalau keluhan sering kambuh atau sudah beberapa minggu, 2 box promo lebih pas untuk pemakaian lanjutan. Mau mulai 1 box atau 2 box promo?"
         )
     return (
-        "Kalau dari keluhan pegal/linu tadi dan tidak ada tanda berat, saya sarankan mulai dari 1 box dulu, Kak, untuk coba rutin sambil lihat respons badan.\n\n"
-        "Sukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
+        "Kalau dari keluhan pegal/linu tadi dan tidak ada tanda berat, Syifa sarankan mulai dari 1 box dulu, Kak, untuk coba rutin sambil lihat respons badan.\n\n"
+        "Sukumba bisa jadi support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
         "Kalau keluhannya sudah sering atau mau stok lebih hemat, 2 box promo juga lebih pas untuk pemakaian lanjutan. Mau mulai 1 box dulu atau ambil 2 box promo?"
     )
 
@@ -346,7 +354,7 @@ def package_recommendation_reply(raw_text, profile=None, history=None):
 
     if has_risk:
         return (
-            "Kalau ada riwayat tensi, diabetes, jantung, atau obat rutin, saya sarankan mulai lebih hati-hati ya Kak.\n\n"
+            "Kalau ada riwayat tensi, diabetes, jantung, atau obat rutin, Syifa sarankan mulai lebih hati-hati ya Kak.\n\n"
             "Untuk awal bisa ambil 1 box dulu sambil lihat kecocokan tubuh, dan kalau kondisi sedang tidak stabil lebih aman konsultasi tenaga medis dulu."
         )
 
@@ -363,17 +371,17 @@ def package_recommendation_reply(raw_text, profile=None, history=None):
         return (
             "Kalau keluhannya masih hitungan hari, bisa mulai dari 1 box dulu ya Kak untuk lihat kecocokan tubuh.\n\n"
             "1 box. Kalau Kakak mau stok lebih hemat untuk konsumsi rutin, 2 box juga bisa. "
-            "Mau saya bantu proses yang 1 box atau 2 box?"
+            "Mau Syifa bantu proses yang 1 box atau 2 box?"
         )
 
     if has_clear_need:
         return (
             "Kalau melihat kebutuhan Kakak, paling pas mulai dari 2 box supaya pemakaiannya lebih rutin dan lebih hemat.\n\n"
-            "Tapi kalau Kakak baru mau coba dulu, 1 box juga aman untuk awal. Mau saya bantu proses yang 1 box atau 2 box?"
+            "Tapi kalau Kakak baru mau coba dulu, 1 box juga aman untuk awal. Mau Syifa bantu proses yang 1 box atau 2 box?"
         )
 
     return (
-        "Biar saya rekomendasikan tepat, Kakak mau pakai Sukumba untuk stamina/vitalitas, badan pegal-capek, atau sekadar penjagaan tubuh?\n\n"
+        "Biar Syifa rekomendasikan lebih pas, Kakak mau pakai Sukumba untuk stamina/vitalitas, badan pegal-capek, atau sekadar penjagaan tubuh?\n\n"
         "Patokannya: 1 box cocok untuk coba dulu, 2 box lebih hemat untuk pemakaian rutin."
     )
 
@@ -418,10 +426,26 @@ def _prefill_order_form(form, package='', payment=''):
         result = result.replace('Pembayaran: COD/TRF', f'Pembayaran: {payment}')
     return result
 
+def _natural_order_data_prompt(payment_label=''):
+    payment_hint = ''
+    if payment_label:
+        payment_hint = f" Pembayaran Syifa catat {payment_label.upper()}."
+    else:
+        payment_hint = " Pembayarannya boleh sekalian ditulis COD atau transfer."
+
+    return (
+        "Biar Syifa rapikan ordernya, Kakak cukup kirim nama penerima, nomor HP, "
+        "dan alamat lengkapnya ya: jalan/patokan, kecamatan, kab/kota, provinsi."
+        f"{payment_hint}\n\n"
+        "Boleh diketik bebas, contoh:\n"
+        "Ridho 0813xxxx jalan perwira no 22 kec purwokerto timur kab banyumas prov jateng"
+    )
+
+
 def package_choice_reply(raw_text, order_form_renderer, default_payment=''):
     package, price = detect_package_choice(raw_text)
     if not package:
-        return order_form_renderer("Siap Kak, CS Syifa bantu pemesanan ya. Boleh lengkapi form berikut, termasuk pilihan paket 1 box atau 2 box di bagian keluhan/catatan.")
+        return order_form_renderer("Siap Kak, Syifa bantu pemesanan ya. Boleh lengkapi form berikut, termasuk pilihan paket 1 box atau 2 box di bagian keluhan/catatan.")
 
     lower = compact_text(raw_text)
     payment = default_payment.lower()
@@ -430,7 +454,7 @@ def package_choice_reply(raw_text, order_form_renderer, default_payment=''):
             f"Siap Kak, {package} COD ya.\n\n"
             f"Untuk {package} harganya {price}. "
             "Total COD nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n"
-            + _prefill_order_form(order_form_renderer("Boleh lengkapi form order berikut ya, Kak."), package, "COD")
+            + _natural_order_data_prompt("COD")
         )
 
     if re.search(r'\b(tf|transfer)\b', lower) or payment in {'tf', 'transfer'}:
@@ -438,10 +462,10 @@ def package_choice_reply(raw_text, order_form_renderer, default_payment=''):
             f"Siap Kak, {package} transfer ya.\n\n"
             f"Untuk {package} harganya {price}. "
             "Ongkir menyesuaikan alamat tujuan.\n\n"
-            + _prefill_order_form(order_form_renderer("Boleh lengkapi form order berikut ya, Kak."), package, "TRF")
+            + _natural_order_data_prompt("TRF")
         )
 
     return (
-        f"Siap Kak, ambil {package} ya.\n\n"
-        + _prefill_order_form(order_form_renderer("Boleh lengkapi form order berikut ya, Kak. Di bagian pembayaran tinggal isi COD atau TRF."), package, "")
+        f"Siap Kak, ambil {package} ya. Untuk {package} harganya {price}.\n\n"
+        + _natural_order_data_prompt("")
     )

@@ -25,6 +25,25 @@ _DURATION_RE = re.compile(
     re.IGNORECASE,
 )
 
+_URGENT_HEALTH_RE = re.compile(
+    r'\b(nyeri\s+dada|dada\s+sakit|sesak(?:\s+(?:napas|nafas))?|'
+    r'lemas\s+sebelah|mulut\s+mencong|bicara\s+pelo|pingsan|'
+    r'sakit\s+kepala\s+berat|muntah\s+terus)\b',
+    re.IGNORECASE,
+)
+_NEGATED_HEALTH_RE = re.compile(
+    r'\b(tidak|tdk|gak|ga|nggak|ngga|enggak|tanpa|bukan)\b.{0,35}'
+    r'(nyeri\s+dada|dada\s+sakit|sesak|lemas\s+sebelah|pingsan|muntah\s+terus)\b',
+    re.IGNORECASE,
+)
+
+
+def _has_explicit_urgent_health_signal(raw_text):
+    text = html.unescape(str(raw_text or '')).strip()
+    if not _URGENT_HEALTH_RE.search(text):
+        return False
+    return not _NEGATED_HEALTH_RE.search(text)
+
 
 def _starts_new_pain_complaint_without_duration(raw_text, profile=None):
     lower = html.unescape(str(raw_text or '')).lower().strip()
@@ -209,6 +228,12 @@ def route_consultation_reply(raw_text, history=None, profile=None, deps=None):
     bp = deps.extract_blood_pressure(raw_text)
     if bp:
         return deps.format_blood_pressure_reply(bp)
+
+    # Current red flags must not be swallowed by an older consultation topic.
+    if _has_explicit_urgent_health_signal(raw_text):
+        urgent_reply = deps.general_health_reply(raw_text, current, history)
+        if urgent_reply:
+            return urgent_reply
 
     if topic == 'male_vitality':
         red_flag_reply = consultation_replies.male_vitality_red_flag_reply(raw_text, current)

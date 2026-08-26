@@ -3,6 +3,12 @@
 import requests
 
 
+PAYMENT_INFO_UNCONFIGURED = (
+    'Informasi rekening belum dikonfigurasi. '
+    'CS Syifa akan bantu konfirmasi rekening pembayaran yang aktif ya Kak.'
+)
+
+
 def get_settings(admin_api, internal_api_key='', default_llm_api_url='', default_llm_model='', llm_api_key='', logger=None):
     headers = {'X-Internal-Key': internal_api_key} if internal_api_key else {}
     try:
@@ -11,7 +17,7 @@ def get_settings(admin_api, internal_api_key='', default_llm_api_url='', default
             'name':              cfg.get('company_name', 'Sukumba'),
             'location':          cfg.get('company_location', 'Sumbawa, NTB'),
             'hours':             cfg.get('company_hours', 'Senin-Sabtu 08:00-17:00'),
-            'payment_info':      cfg.get('payment_info', 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991'),
+            'payment_info':      cfg.get('payment_info') or PAYMENT_INFO_UNCONFIGURED,
             'llm_provider':      cfg.get('llm_provider', 'groq'),
             'llm_api_url':       cfg.get('llm_api_url') or default_llm_api_url,
             'llm_api_key':       cfg.get('llm_api_key') or cfg.get('groq_api_key') or llm_api_key,
@@ -32,7 +38,7 @@ def get_settings(admin_api, internal_api_key='', default_llm_api_url='', default
             'name': 'Sukumba',
             'location': 'Sumbawa, NTB',
             'hours': 'Senin-Sabtu 08:00-17:00',
-            'payment_info': 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991',
+            'payment_info': PAYMENT_INFO_UNCONFIGURED,
             'llm_provider': 'groq',
             'llm_api_url': default_llm_api_url,
             'llm_api_key': llm_api_key,

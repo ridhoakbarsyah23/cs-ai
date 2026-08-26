@@ -123,6 +123,7 @@ class SyifaRouterDeps:
     is_dosage_question: Callable
     is_consumption_question: Callable
     is_greeting_message: Callable
+    has_active_customer_context: Callable
     deterministic_order_reply: Callable
     product_context_updates: Callable
     template_order_form: Callable
@@ -660,7 +661,21 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
             }
         )
 
-    if deps.is_greeting_message(lower):
+    raw_profile = profile if isinstance(profile, dict) else {}
+    raw_profile_context = ' '.join(
+        str(raw_profile.get(key) or '').lower()
+        for key in (
+            'active_flow', 'conversation_mode', 'active_stage', 'pending_slot',
+            'last_question_id', 'consultation_topic', 'consultation_goal',
+            'complaint', 'complaint_detail', 'summary', 'order_readiness',
+        )
+    )
+    has_raw_context = bool(re.search(
+        r'\b(consultation|product|product_info|order|shipping|payment|post_order|complaint|handoff|male|health|pain|stamina|awaiting_order_form|package_choice|pengiriman|shipping_location)\b',
+        raw_profile_context,
+    ))
+
+    if deps.is_greeting_message(lower) and not has_raw_context and not deps.has_active_customer_context(history, profile):
         return (
             deps.template_greeting_syifa(raw_text),
             'greeting',

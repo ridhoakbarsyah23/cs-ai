@@ -162,9 +162,15 @@ def route(msg, history, cfg, profile=None, knowledge_context='', deps=None):
             {},
         )
 
+    if intent == 'closing':
+        deps.logger.info("closing_agent")
+        return deps.closing_agent(msg, cfg, profile, history), intent, 'closing_agent', {}
+
+    if intent == 'greeting':
+        deps.logger.info("greeting_agent")
+        return deps.greeting_agent(msg, cfg, profile, history), intent, 'greeting_agent', {}
+
     simple_agents = {
-        'greeting': (deps.greeting_agent, 'greeting_agent'),
-        'closing': (deps.closing_agent, 'closing_agent'),
         'cancel': (deps.cancel_agent, 'cancel_agent'),
     }
     if intent in simple_agents:

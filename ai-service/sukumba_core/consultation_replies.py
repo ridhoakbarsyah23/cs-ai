@@ -113,12 +113,12 @@ def male_vitality_opening_reply(raw_text, profile=None, history=None):
         return f"Baik Kak, usia {age} tahun ya. Kondisi vitalitas menurun ini sudah berapa lama Kak?"
     if detail == 'ejakulasi cepat':
         return (
-            "Saya pahami Kak, keluarnya terasa lebih cepat dari biasanya ya. "
+            "Syifa paham Kak, keluarnya terasa lebih cepat dari biasanya ya. "
             "Supaya arahnya pas, usia Kakak berapa dan keluhan ini sudah berapa lama? Biasanya terjadi setiap hubungan atau hanya kadang-kadang?"
         )
     if detail == 'ereksi kurang maksimal':
         return (
-            "Saya pahami Kak, ereksi/kerasnya terasa kurang maksimal ya. "
+            "Syifa paham Kak, ereksi/kerasnya terasa kurang maksimal ya. "
             "Usia Kakak berapa dan keluhan ini sudah berapa lama? Masih bisa ereksi pagi atau mulai jarang juga?"
         )
     if detail == 'gairah/libido menurun':
@@ -132,7 +132,7 @@ def male_vitality_opening_reply(raw_text, profile=None, history=None):
             "Usia Kakak berapa dan keluhan atau tujuan ini sudah terasa berapa lama?"
         )
     return (
-        "Saya pahami Kak, vitalitas pria terasa menurun ya. "
+        "Syifa paham Kak, vitalitas pria terasa menurun ya. "
         "Supaya arahnya tepat, usia Kakak berapa dan kondisi ini sudah berapa lama? Yang paling terasa lebih ke ereksi, cepat keluar, gairah, atau stamina hubungan?"
     )
 
@@ -166,10 +166,10 @@ def male_vitality_lifestyle_question(current=None, raw_text='', history=None):
         )
     if detail == 'ereksi kurang maksimal':
         return (
-            "Saya pahami Kak. Biar arahnya lebih pas, pola tidur Kakak gimana, merokok atau tidak, dan akhir-akhir ini banyak stres?"
+            "Syifa paham Kak. Biar arahnya lebih pas, pola tidur Kakak gimana, merokok atau tidak, dan akhir-akhir ini banyak stres?"
         )
     return (
-        "Saya pahami Kak. Biar arahnya lebih pas, pola tidur Kakak gimana, merokok atau tidak, "
+        "Syifa paham Kak. Biar arahnya lebih pas, pola tidur Kakak gimana, merokok atau tidak, "
         "dan akhir-akhir ini banyak stres?"
     )
 
@@ -207,8 +207,8 @@ def male_vitality_red_flag_reply(raw_text='', profile=None):
         return ''
     detail = ', '.join(labels[:3])
     return (
-        f"Saya pahami Kak. Karena Kakak menyebut {detail}, untuk keluhan vitalitas lebih aman konsultasi dulu ke dokter/tenaga medis ya, terutama sebelum konsumsi produk stamina. "
-        "Saya tidak sarankan lanjut rekomendasi produk dulu sampai kondisinya dipastikan aman. Kalau perlu, CS manusia bisa bantu dampingi pelan-pelan."
+        f"Syifa paham Kak. Karena Kakak menyebut {detail}, untuk keluhan vitalitas lebih aman konsultasi dulu ke dokter/tenaga medis ya, terutama sebelum konsumsi produk stamina. "
+        "Syifa tidak sarankan lanjut rekomendasi produk dulu sampai kondisinya dipastikan aman. Kalau perlu, CS manusia bisa bantu dampingi pelan-pelan."
     )
 
 
@@ -223,31 +223,31 @@ def male_vitality_recommendation_reply(current=None, raw_text='', history=None):
     if detail == 'ejakulasi cepat':
         return (
             f"Baik Kak. Untuk keluhan cepat keluar{duration_text}, biasanya perlu dibantu dari stamina tubuh, kontrol stres/tegang, tidur cukup, dan kondisi badan yang tidak terlalu capek. "
-            "Sukumba bisa diposisikan sebagai support stamina dan vitalitas pria, diminum 2x sehari sesudah makan. "
-            "Kalau Kakak mau, saya bisa bantu jelaskan pilihan paketnya dengan santai."
+            "Sukumba bisa jadi support stamina dan vitalitas pria, diminum 2x sehari sesudah makan. "
+            "Kalau Kakak mau, Syifa bisa bantu jelaskan pilihan paketnya dengan santai."
         )
     if detail == 'ereksi kurang maksimal':
         return (
             f"Baik Kak. Untuk ereksi/keras yang kurang maksimal{duration_text}, arahnya perlu lihat tidur, stres, rokok, aktivitas, dan faktor medis seperti tensi/diabetes/jantung. "
-            "Sukumba bisa dibantu sebagai support stamina, energi, dan vitalitas pria, diminum 2x sehari sesudah makan. "
-            "Kalau Kakak mau, saya bisa bantu jelaskan pilihan paketnya dengan santai."
+            "Sukumba bisa jadi support stamina, energi, dan vitalitas pria, diminum 2x sehari sesudah makan. "
+            "Kalau Kakak mau, Syifa bisa bantu jelaskan pilihan paketnya dengan santai."
         )
     if detail == 'gairah/libido menurun':
         return (
             f"Baik Kak. Untuk gairah/libido yang menurun{duration_text}, sering berkaitan dengan capek, stres, tidur kurang, dan kondisi badan yang sedang drop. "
-            "Sukumba bisa dibantu sebagai support stamina, energi, dan tubuh lebih prima, diminum 2x sehari sesudah makan. "
-            "Kalau Kakak mau, saya bisa bantu jelaskan pilihan paketnya dengan santai."
+            "Sukumba bisa jadi support stamina, energi, dan tubuh lebih prima, diminum 2x sehari sesudah makan. "
+            "Kalau Kakak mau, Syifa bisa bantu jelaskan pilihan paketnya dengan santai."
         )
     if detail == 'stamina hubungan':
         return (
             f"Baik Kak. Untuk stamina hubungan/vitalitas{duration_text}, fokusnya bantu badan lebih bertenaga, pemulihan stamina, tidur cukup, dan kelola stres. "
-            "Sukumba bisa dibantu sebagai support stamina dan vitalitas pria, diminum 2x sehari sesudah makan. "
-            "Kalau Kakak mau, saya bisa bantu jelaskan pilihan paketnya dengan santai."
+            "Sukumba bisa jadi support stamina dan vitalitas pria, diminum 2x sehari sesudah makan. "
+            "Kalau Kakak mau, Syifa bisa bantu jelaskan pilihan paketnya dengan santai."
         )
     return (
         f"Baik Kak. Untuk vitalitas pria{duration_text}, arahnya biasanya dibantu dari tidur cukup, kelola stres, makan teratur, aktivitas ringan, dan pantau faktor medis. "
-        "Sukumba bisa dibantu sebagai support stamina dan vitalitas, diminum 2x sehari sesudah makan. "
-        "Kalau Kakak mau, saya bisa bantu jelaskan pilihan paketnya dengan santai."
+        "Sukumba bisa jadi support stamina dan vitalitas, diminum 2x sehari sesudah makan. "
+        "Kalau Kakak mau, Syifa bisa bantu jelaskan pilihan paketnya dengan santai."
     )
 
 
@@ -437,8 +437,8 @@ def _sukumba_pain_recommendation(focus='', timing='', duration=''):
     duration_text = f" dan sudah sekitar {duration}" if duration else ''
     context_text = f"{focus_text}{timing_text}{duration_text}"
     return (
-        f"Untuk pegal/linu ringan sampai sedang{context_text}, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa dulu, dan support pemulihan badan.\n.\nSukumba bisa dibantu sebagai support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
-        "Aturan minumnya 2x sehari sesudah makan. Untuk mulai coba, saya sarankan 1 box dulu; kalau keluhan sering kambuh atau aktivitas harian berat, 2 box promo lebih hemat untuk pemakaian lanjutan. Mau ambil 1 box dulu atau 2 box promo, Kak?"
+        f"Untuk pegal/linu ringan sampai sedang{context_text}, arahnya bisa dibantu dari istirahat cukup, aktivitas jangan dipaksa dulu, dan support pemulihan badan.\n\nSukumba bisa jadi support stamina, daya tahan tubuh, dan membantu badan terasa lebih enak saat aktivitas. "
+        "Aturan minumnya 2x sehari sesudah makan. Untuk mulai coba, Syifa sarankan 1 box dulu; kalau keluhan sering kambuh atau aktivitas harian berat, 2 box promo lebih hemat untuk pemakaian lanjutan. Mau ambil 1 box dulu atau 2 box promo, Kak?"
     )
 
 
@@ -463,9 +463,9 @@ def _negative_pain_recommendation_reply(raw_text='', focus='', timing='', durati
 
 def _sukumba_stamina_recommendation():
     return (
-        "Untuk kondisi badan mudah capek, Sukumba bisa dibantu sebagai support stamina, energi, dan daya tahan tubuh. "
-        "Saran saya mulai dari 1 box dulu untuk coba rutin; kalau capeknya sudah sering atau aktivitas harian padat, "
-        "paket 2 box lebih hemat untuk pemakaian lanjutan. Mau saya bantu pilihkan paketnya, Kak?"
+        "Untuk kondisi badan mudah capek, Sukumba bisa jadi support stamina, energi, dan daya tahan tubuh. "
+        "Saran Syifa mulai dari 1 box dulu untuk coba rutin; kalau capeknya sudah sering atau aktivitas harian padat, "
+        "paket 2 box lebih hemat untuk pemakaian lanjutan. Mau Syifa bantu pilihkan paketnya, Kak?"
     )
 
 
@@ -686,7 +686,7 @@ def _compose_dynamic_pain_reply(raw_text, profile=None, history=None):
     if not location:
         if duration:
             return f"Baik Kak, keluhan {quality}nya sudah sekitar {duration} ya. Paling terasa di bagian mana Kak?"
-        return f"Baik Kak, untuk keluhan {quality} saya bantu arahkan ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"
+        return f"Baik Kak, untuk keluhan {quality} Syifa bantu arahkan ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"
 
     if not duration and timing:
         profile_duration = _duration_from_context(profile or {}, '', allow_profile=True)
@@ -830,7 +830,7 @@ def stamina_timing_followup_reply(raw_text, profile=None, history=None):
         )
     if timing == 'all_day':
         return (
-            "Saya pahami Kak, kalau capeknya hampir sepanjang hari berarti perlu dilihat lebih hati-hati dari pola tidur, makan, aktivitas, dan kemungkinan tensi/drop. "
+            "Syifa paham Kak, kalau capeknya hampir sepanjang hari berarti perlu dilihat lebih hati-hati dari pola tidur, makan, aktivitas, dan kemungkinan tensi/drop. "
             "Kalau disertai pusing berat, mual, badan lemas berat, atau tensi tidak stabil, lebih aman cek kondisi dulu ya. "
             f"Kalau keluhannya dominan capek/stamina, {_sukumba_stamina_recommendation()}"
         )
@@ -1157,11 +1157,11 @@ def general_sukumba_consult_reply(current, need, raw_text=''):
     if need == 'stamina':
         if duration:
             return (
-                f"Saya pahami Kak, badan sering capek/stamina turun sudah {duration} ya. "
-                "Biar saya arahkan lebih pas, paling terasa kapan: setelah aktivitas, pagi hari, atau hampir sepanjang hari?"
+                f"Syifa paham Kak, badan sering capek/stamina turun sudah {duration} ya. "
+                "Biar Syifa arahkan lebih pas, paling terasa kapan: setelah aktivitas, pagi hari, atau hampir sepanjang hari?"
             )
         return (
-            "Saya pahami Kak, stamina turun atau badan sering capek bisa dipengaruhi pola tidur, makan, aktivitas, stres, atau kondisi tubuh. "
+            "Syifa paham Kak, stamina turun atau badan sering capek bisa dipengaruhi pola tidur, makan, aktivitas, stres, atau kondisi tubuh. "
             "Keluhan ini sudah berapa lama, dan paling terasa kapan?"
         )
     if need == 'digestive':
@@ -1178,11 +1178,11 @@ def general_sukumba_consult_reply(current, need, raw_text=''):
         sign_text = f" dengan keluhan {', '.join(digestive_signs)}" if digestive_signs else ''
         if duration:
             return (
-                f"Saya pahami Kak, keluhan maag/asam lambung{sign_text} sudah sekitar {duration} ya. "
+                f"Syifa paham Kak, keluhan maag/asam lambung{sign_text} sudah sekitar {duration} ya. "
                 "Biasanya kambuh setelah telat makan, kopi, pedas/asam, stres, atau rebahan setelah makan? Ada sesak, nyeri dada berat, muntah darah, BAB hitam, atau muntah terus tidak Kak?"
             )
         return (
-            f"Saya pahami Kak, keluhan maag/asam lambung{sign_text} ya. "
+            f"Syifa paham Kak, keluhan maag/asam lambung{sign_text} ya. "
             "Keluhan ini sudah berapa lama? Biasanya kambuh setelah telat makan, kopi, pedas/asam, stres, atau langsung rebahan setelah makan?"
         )
     if need == 'pegal/linu':
@@ -1190,12 +1190,12 @@ def general_sukumba_consult_reply(current, need, raw_text=''):
             nerve_location = location or 'bagian yang terasa'
             if duration:
                 return (
-                    f"Saya pahami Kak, Kakak menyebut keluhan yang diduga saraf kejepit di {nerve_location} dan sudah sekitar {duration}. "
-                    "Saya tidak bisa memastikan diagnosis lewat chat. Ada kesemutan/kebas, kelemahan anggota tubuh, nyeri menjalar, atau sulit berjalan tidak Kak?"
+                    f"Syifa paham Kak, Kakak menyebut keluhan yang diduga saraf kejepit di {nerve_location} dan sudah sekitar {duration}. "
+                    "Syifa tidak bisa memastikan diagnosis lewat chat. Ada kesemutan/kebas, kelemahan anggota tubuh, nyeri menjalar, atau sulit berjalan tidak Kak?"
                 )
             return (
-                f"Saya pahami Kak, Kakak menyebut keluhan yang diduga saraf kejepit di {nerve_location}. "
-                "Saya tidak bisa memastikan diagnosis lewat chat. Sudah berapa lama, dan apakah ada kesemutan/kebas, nyeri menjalar, atau kelemahan anggota tubuh?"
+                f"Syifa paham Kak, Kakak menyebut keluhan yang diduga saraf kejepit di {nerve_location}. "
+                "Syifa tidak bisa memastikan diagnosis lewat chat. Sudah berapa lama, dan apakah ada kesemutan/kebas, nyeri menjalar, atau kelemahan anggota tubuh?"
             )
         timing = _pain_timing_label(raw_text)
         quality = _pain_quality_from_context(raw_text) or 'pegal/linu'
@@ -1220,11 +1220,11 @@ def general_sukumba_consult_reply(current, need, raw_text=''):
         if duration:
             return f"Baik Kak, sudah sekitar {duration} ya. Paling terasa di bagian mana Kak?"
         if re.search(r'\b(kesemutan|kebas|baal|mati\s+rasa)\b', _lower_text(raw_text)):
-            return "Baik Kak, untuk keluhan kesemutan/kebas saya bantu arahkan ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"
-        return "Baik Kak, saya bantu arahkan keluhan pegal/linu ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"
+            return "Baik Kak, untuk keluhan kesemutan/kebas Syifa bantu arahkan ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"
+        return "Baik Kak, Syifa bantu arahkan keluhan pegal/linu ya. Paling terasa di bagian mana dan sudah berapa lama Kak?"
     if need == 'vitalitas':
         return (
-            "Saya pahami Kak, untuk stamina/vitalitas pria perlu dilihat dari keluhan, durasi, tidur, stres, dan riwayat kesehatan juga. "
+            "Syifa paham Kak, untuk stamina/vitalitas pria perlu dilihat dari keluhan, durasi, tidur, stres, dan riwayat kesehatan juga. "
             "Keluhan utamanya apa dan sudah berapa lama?"
         )
-    return "Baik Kak, saya bantu arahkan ya. Keluhan utamanya apa dan sudah berapa lama?"
+    return "Baik Kak, Syifa bantu arahkan ya. Keluhan utamanya apa dan sudah berapa lama?"

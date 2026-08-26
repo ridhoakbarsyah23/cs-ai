@@ -314,7 +314,7 @@ def _digestive_safe_advice(raw_text=''):
     return (
         intro
         + 'Untuk maag/asam lambung, coba makan porsi kecil tapi lebih sering, hindari kopi/pedas/asam dulu, cukup minum, dan jangan rebahan 2-3 jam setelah makan. '
-        + 'Kalau keluhannya makin sering, makin nyeri, muntah terus, BAB hitam, atau berat badan turun, lebih aman cek ke tenaga medis ya Kak. Kalau Kakak mau, saya bisa bantu rekomendasikan Sukumba sebagai support stamina dan daya tahan tubuh.'
+        + 'Kalau keluhannya makin sering, makin nyeri, muntah terus, BAB hitam, atau berat badan turun, lebih aman cek ke tenaga medis ya Kak. Kalau Kakak mau, Syifa bisa bantu rekomendasikan Sukumba sebagai support stamina dan daya tahan tubuh.'
     )
 
 
@@ -480,8 +480,8 @@ def general_health_reply(raw_text, profile=None, history=None):
 
     if re.search(r'\b(nyeri\s+dada|dada\s+sakit|sesak|lemas\s+sebelah|mulut\s+mencong|bicara\s+pelo|pingsan|sakit\s+kepala\s+berat|muntah\s+terus)\b', lower):
         return (
-            "Saya pahami Kak. Karena ada gejala yang perlu diwaspadai, lebih aman segera periksa ke tenaga medis/IGD, "
-            "terutama kalau keluhannya berat, mendadak, atau makin sering."
+            "Syifa sangat mengerti kondisi Kakak. Agar keluhannya bisa ditangani dengan lebih tepat dan aman, Syifa sarankan Kakak untuk berkenan periksa ke dokter atau fasilitas kesehatan terdekat ya Kak, "
+            "terutama jika keluhannya dirasa cukup mengganggu."
         )
 
     if category == 'digestive':
@@ -500,11 +500,11 @@ def general_health_reply(raw_text, profile=None, history=None):
             detail_text = ', lebih terasa ' + ', '.join(detail_bits[:2])
         if not duration:
             return (
-                f"Saya pahami Kak, keluhan maag/asam lambung{detail_text} ya. "
+                f"Syifa paham Kak, keluhan maag/asam lambung{detail_text} ya. "
                 "Keluhan ini sudah berapa lama? Biasanya kambuh setelah telat makan, makanan pedas/asam, kopi, atau saat stres?"
             )
         return (
-            f"Saya pahami Kak, keluhan maag/asam lambung{dur_text}{detail_text} ya. "
+            f"Syifa paham Kak, keluhan maag/asam lambung{dur_text}{detail_text} ya. "
             "Biasanya kambuh setelah telat makan, makanan pedas/asam, kopi, atau saat stres? "
             "Ada nyeri dada berat, sesak, muntah darah, atau BAB hitam tidak Kak?"
         )
@@ -514,12 +514,12 @@ def general_health_reply(raw_text, profile=None, history=None):
         dur_text = f" sudah {duration}" if duration else ''
         if has_tensi_context:
             return (
-                f"Saya pahami Kak, keluhan {symptom_text}{dur_text} dan ada kaitannya dengan tensi ya. "
+                f"Syifa paham Kak, keluhan {symptom_text}{dur_text} dan ada kaitannya dengan tensi ya. "
                 "Boleh info tensi terakhir berapa, dan keluhannya muncul terus atau hilang-timbul?"
             )
         return (
-            f"Saya pahami Kak, keluhan {symptom_text}{dur_text} ya. "
-            "Biar saya arahkan lebih tepat, sudah sempat cek tensi belum? Keluhannya muncul terus atau hilang-timbul?"
+            f"Syifa paham Kak, keluhan {symptom_text}{dur_text} ya. "
+            "Biar Syifa arahkan lebih tepat, sudah sempat cek tensi belum? Keluhannya muncul terus atau hilang-timbul?"
         )
 
     if category == 'respiratory':
@@ -532,7 +532,7 @@ def general_health_reply(raw_text, profile=None, history=None):
     if category == 'fever':
         dur_text = f" sudah {duration}" if duration else ''
         return (
-            f"Saya pahami Kak, badan demam/meriang{dur_text} ya. "
+            f"Syifa paham Kak, badan demam/meriang{dur_text} ya. "
             "Suhu terakhir berapa kalau sempat ukur, dan ada batuk, pilek, sakit kepala berat, mual/muntah, atau lemas sekali tidak?"
         )
 
@@ -553,7 +553,7 @@ def general_health_reply(raw_text, profile=None, history=None):
     if category == 'skin':
         dur_text = f" sudah {duration}" if duration else ''
         return (
-            f"Saya pahami Kak, keluhan gatal/ruam{dur_text} ya. "
+            f"Syifa paham Kak, keluhan gatal/ruam{dur_text} ya. "
             "Munculnya di bagian mana, bentuknya bentol/biduran atau kemerahan, dan ada bengkak di bibir/wajah atau sesak tidak?"
         )
 

@@ -523,7 +523,7 @@ def conversation_wrap_up_reply(raw_text, profile=None, history=None):
     return conversation_helpers.conversation_wrap_up_reply(raw_text, profile=profile, history=history)
 
 def payment_method_reply(raw_text):
-    payment_info = get_settings().get('payment_info', 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991')
+    payment_info = get_settings().get('payment_info') or order_helpers.PAYMENT_INFO_UNCONFIGURED
     return order_helpers.payment_method_reply(raw_text, payment_info=payment_info)
 
 def package_recommendation_reply(raw_text, profile=None, history=None):
@@ -545,7 +545,7 @@ def package_choice_reply(raw_text, default_payment=''):
             f"Siap Kak, {package} COD ya.\n\n"
             f"Untuk {package} harganya {price}. "
             "Total COD nanti dihitung setelah alamat lengkap karena ongkir menyesuaikan wilayah.\n\n"
-            + order_helpers._prefill_order_form(template_order_form("Boleh lengkapi form order berikut ya, Kak."), package, "COD")
+            + order_helpers._natural_order_data_prompt("COD")
         )
 
     if re.search(r'\b(tf|transfer)\b', lower) or payment in {'tf', 'transfer'}:
@@ -553,13 +553,12 @@ def package_choice_reply(raw_text, default_payment=''):
             f"Siap Kak, {package} transfer ya.\n\n"
             f"Untuk {package} harganya {price}. "
             "Ongkir menyesuaikan alamat tujuan.\n\n"
-            + order_helpers._prefill_order_form(template_order_form("Boleh lengkapi form order berikut ya, Kak."), package, "TRF")
+            + order_helpers._natural_order_data_prompt("TRF")
         )
 
-    return order_helpers._prefill_order_form(
-        template_order_form(f"Siap Kak, {package} CS Syifa catat. Untuk {package} harganya {price}. Boleh lengkapi data order berikut ya. Di bagian pembayaran tinggal isi COD atau TRF."),
-        package,
-        "",
+    return (
+        f"Siap Kak, {package} Syifa catat. Untuk {package} harganya {price}.\n\n"
+        + order_helpers._natural_order_data_prompt("")
     )
 
 def triage_choice_reply():
@@ -596,7 +595,7 @@ template_aturan_minum = template_service.aturan_minum
 template_ask_ever_consumed = template_service.ask_ever_consumed
 template_order_form = template_service.order_form
 def template_transfer_info():
-    payment_info = get_settings().get('payment_info', 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991')
+    payment_info = get_settings().get('payment_info') or order_helpers.PAYMENT_INFO_UNCONFIGURED
     return template_service.transfer_info(payment_info)
 template_cod_1_box = template_service.cod_1_box
 template_empathy_reply = template_service.empathy_reply
@@ -692,7 +691,7 @@ def order_total_after_confirmation_reply(profile):
             'pending_order_warehouse': warehouse.get('name') or '',
         }
 
-    payment_info = get_settings().get('payment_info', 'BCA a.n. ARYANNA HASNA KHUMAIRA\n0463343991')
+    payment_info = get_settings().get('payment_info') or order_helpers.PAYMENT_INFO_UNCONFIGURED
     transfer_info = (
         '\n\nSilakan transfer ke rekening berikut ya Kak:\n'
         f'{payment_info}\n\n'
@@ -1035,6 +1034,25 @@ def consultation_history_signal(history=None, profile=None):
     return False
 
 
+def has_active_customer_context(history=None, profile=None):
+    profile = normalize_profile(profile)
+    context_values = [str(profile.get(key, "") or "").lower() for key in [
+        "active_flow", "conversation_mode", "active_stage", "pending_slot",
+        "last_question_id", "consultation_topic", "consultation_goal",
+        "complaint", "complaint_detail", "summary", "order_readiness",
+    ]]
+    context_text = " ".join(context_values)
+    if re.search(r"\b(consultation|product|order|payment|post_order|complaint|handoff|male|health|pain|stamina|awaiting_order_form|package_choice|pengiriman)\b", context_text):
+        return True
+    meaningful_history = [
+        h for h in (history or [])[-8:]
+        if isinstance(h, dict) and h.get("role") in {"user", "assistant"} and str(h.get("content", "") or "").strip()
+    ]
+    if len(meaningful_history) >= 2:
+        return True
+    return False
+
+
 def local_intent_hint(msg):
     lower = html.unescape(str(msg or '')).lower().strip()
     if not lower:
@@ -1138,6 +1156,7 @@ def syifa_template_router(raw_text, history=None, profile=None):
         is_dosage_question=is_dosage_question,
         is_consumption_question=is_consumption_question,
         is_greeting_message=is_greeting_message,
+        has_active_customer_context=has_active_customer_context,
         deterministic_order_reply=deterministic_order_reply,
         product_context_updates=product_context_updates,
         template_order_form=template_order_form,
@@ -1376,14 +1395,17 @@ def chat_response(result):
     })
 
 def require_internal_auth(f):
-    """Cek X-Internal-Key header."""
+    """Require X-Internal-Key, with optional local-only bypass for development."""
     @wraps(f)
     def wrapper(*args, **kwargs):
         key = request.headers.get('X-Internal-Key', '')
-        if INTERNAL_API_KEY and key != INTERNAL_API_KEY:
-            if request.remote_addr not in ('127.0.0.1', '::1', '172.31.6.3'):
-                return jsonify({'error': 'Unauthorized'}), 401
-        return f(*args, **kwargs)
+        allow_ip_bypass = os.getenv('ALLOW_INTERNAL_AUTH_IP_BYPASS', '').lower() in {'1', 'true', 'yes'}
+        trusted_dev_ip = request.remote_addr in {'127.0.0.1', '::1'}
+        if INTERNAL_API_KEY and key == INTERNAL_API_KEY:
+            return f(*args, **kwargs)
+        if allow_ip_bypass and trusted_dev_ip:
+            return f(*args, **kwargs)
+        return jsonify({'error': 'Unauthorized'}), 401
     return wrapper
 
 # ------------------------------------------------------------------
@@ -1695,11 +1717,11 @@ def call_groq(messages, cfg, max_tokens=None):
 def intent_agent(msg, history, cfg):
     return agent_service.intent_agent(msg, history, cfg, deterministic_intent)
 
-def greeting_agent(msg, cfg):
-    return agent_service.greeting_agent(msg, cfg, template_greeting_syifa)
+def greeting_agent(msg, cfg, profile=None, history=None):
+    return conversation_helpers.greeting_contextual_reply(msg, profile=profile, history=history, default_renderer=template_greeting_syifa)
 
-def closing_agent(msg, cfg):
-    return agent_service.closing_agent(msg, cfg)
+def closing_agent(msg, cfg, profile=None, history=None):
+    return conversation_helpers.closing_thank_you_reply(msg, profile=profile, history=history)
 
 def cancel_agent(msg, cfg):
     return agent_service.cancel_agent(msg, cfg)
