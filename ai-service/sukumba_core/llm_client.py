@@ -91,15 +91,21 @@ def call_chat_completion(messages, cfg, default_api_url, logger=None, preview_fn
         headers['HTTP-Referer'] = 'https://sukumba.com'
         headers['X-OpenRouter-Title'] = 'Sukumba Closingin AI by MJO Labs'
 
+    token_budget = max_tokens or cfg['max_tokens']
+    payload = {
+        'model': cfg['ai_model'],
+        'messages': messages,
+        'temperature': cfg['temperature'],
+        'max_tokens': token_budget,
+    }
+    if provider == 'gemini':
+        payload['reasoning_effort'] = 'low'
+        payload['max_tokens'] = max(int(token_budget or 0), 500)
+
     response = requests.post(
         api_url,
         headers=headers,
-        json={
-            'model': cfg['ai_model'],
-            'messages': messages,
-            'temperature': cfg['temperature'],
-            'max_tokens': max_tokens or cfg['max_tokens'],
-        },
+        json=payload,
         timeout=30,
     )
     result = parse_llm_response_json(response, logger=logger, preview_fn=preview_fn)
@@ -115,6 +121,9 @@ def call_chat_completion(messages, cfg, default_api_url, logger=None, preview_fn
         raise Exception(f"LLM error: {error_msg}")
 
     choice = result['choices'][0] or {}
+    finish_reason = str(choice.get('finish_reason') or '').lower()
+    if finish_reason in {'length', 'max_tokens'}:
+        raise Exception('LLM response terpotong karena token limit')
     message = choice.get('message') or {}
     content = message.get('content') or choice.get('text') or (choice.get('delta') or {}).get('content')
     if not content:
