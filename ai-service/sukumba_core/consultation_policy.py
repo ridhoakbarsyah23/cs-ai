@@ -74,7 +74,7 @@ def build_consultation_generation_context(msg, history=None, profile=None):
 
 
 def should_use_llm_first(context):
-    return bool(context.nerve_context and (context.explicit_nerve or context.duration_only))
+    return bool(context.nerve_context and context.duration_only)
 
 
 def llm_first_prompt_note(context):
