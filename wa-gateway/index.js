@@ -1785,6 +1785,7 @@ async function processDebouncedBatch({ debounceBatch }) {
         });
       }
       await saveProfile(senderNumber, orderProfileUpdates, '');
+      await notifAdminEskalasi(from, userName, combinedText);
       log('INFO', `Order start template reply used for ${senderNumber}`);
       return true;
     }
@@ -1931,6 +1932,7 @@ async function processDebouncedBatch({ debounceBatch }) {
           debounceGuard: guard
         });
         await saveHistory(senderNumber, 'assistant', reply);
+        await notifAdminEskalasi(from, userName, combinedText);
         markPendingInboundDone(pendingInboundKeyValue, 'replied', 'legacy_order_intent');
         return true;
       }

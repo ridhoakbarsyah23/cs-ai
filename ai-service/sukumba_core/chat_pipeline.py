@@ -508,7 +508,7 @@ def handle_orchestrator(context, deps):
             context.settings,
         )
     needs_handoff = bool(updates.get('red_flags')) or intent in {
-        'complaint', 'escalation'
+        'complaint', 'escalation', 'order', 'awaiting_order_form', 'package_choice'
     }
     deps.log_reply(reply)
     return _result(

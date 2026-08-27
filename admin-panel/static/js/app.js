@@ -23,6 +23,10 @@ document.addEventListener("DOMContentLoaded", function () {
     startPaymentNotifications();
   }
 
+  if (typeof startHandoffNotifications === "function") {
+    startHandoffNotifications();
+  }
+
   if (typeof startLeadsAutoRefresh === "function") {
     startLeadsAutoRefresh();
   }

@@ -1673,3 +1673,45 @@ async function archiveHumanChatTicket() {
   }
 }
 
+
+var handoffNotificationState = {
+  initialized: false,
+  seenIds: new Set(),
+  timer: null,
+  pollMs: 10000
+};
+
+async function checkNewHandoffsForNotification() {
+  try {
+    var data = await (await fetch("/api/ai-system/human-handoff?status=open")).json();
+    var items = Array.isArray(data.items) ? data.items : [];
+    var incoming = [];
+    items.forEach(function (item) {
+      var key = String(item.id);
+      if (!handoffNotificationState.seenIds.has(key)) {
+        handoffNotificationState.seenIds.add(key);
+        if (handoffNotificationState.initialized) incoming.push(item);
+      }
+    });
+    handoffNotificationState.initialized = true;
+    if (incoming.length > 0) {
+      var msg = incoming.length === 1 ? "Ada 1 tiket Human Handoff baru!" : "Ada " + incoming.length + " tiket Human Handoff baru!";
+      if (typeof toast === "function") toast(msg, "warning");
+      if (typeof playDashboardSound === "function") playDashboardSound();
+      
+      var activePanel = document.getElementById("ai-system-human-handoff");
+      if (activePanel && activePanel.classList.contains("active")) {
+        loadHumanHandoffs(true);
+      }
+    }
+  } catch (err) {
+    console.warn("Gagal memeriksa handoff baru:", err);
+  }
+}
+
+function startHandoffNotifications() {
+  checkNewHandoffsForNotification();
+  if (!handoffNotificationState.timer) {
+    handoffNotificationState.timer = window.setInterval(checkNewHandoffsForNotification, handoffNotificationState.pollMs);
+  }
+}
