@@ -169,7 +169,7 @@ def looks_like_order_form(raw_text):
 
 def order_form_received_reply(raw_text, detect_package_choice_fn):
     package, _ = detect_package_choice_fn(raw_text)
-    package_text = f" Paket {package} sudah saya terima." if package else ""
+    package_text = f" Paket {package} sudah Syifa terima." if package else ""
     return (
         "Terima kasih Kak, data ordernya sudah CS Syifa terima."
         f"{package_text} Tim kami akan cek alamat, ongkir, dan pembayaran lalu segera proses pesanan Kakak."

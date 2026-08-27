@@ -3,6 +3,8 @@
 import html
 import re
 
+from . import templates as fallback_templates
+
 
 PAYMENT_INFO_UNCONFIGURED = (
     'Informasi rekening belum dikonfigurasi. '
@@ -405,7 +407,7 @@ def contextual_price_reply(raw_text, profile=None, history=None):
     )
     if not consultation_active:
         return ''
-    return "Harga promo Sukumba:\n1 box\n2 box"
+    return fallback_templates.promo_sukumba()
 
 def _prefill_order_form(form, package='', payment=''):
     result = str(form or '')

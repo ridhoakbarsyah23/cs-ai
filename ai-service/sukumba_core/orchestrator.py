@@ -137,7 +137,7 @@ def route(msg, history, cfg, profile=None, knowledge_context='', deps=None):
 
     if intent == 'identity':
         return (
-            "Saya CS Sukumba, Kak. Saya bantu info produk dan konsultasi seputar stamina/kesehatan pria dengan bahasa yang tetap nyaman.",
+            "Syifa dari CS Sukumba, Kak. Syifa bantu info produk dan konsultasi seputar stamina/kesehatan pria dengan bahasa yang tetap nyaman.",
             intent,
             'identity_agent',
             {},
@@ -224,13 +224,13 @@ def route(msg, history, cfg, profile=None, knowledge_context='', deps=None):
             )
         if 'cs sukumba' in last_ai or 'saya cs' in last_ai:
             return (
-                "Iya Kak, saya CS Sukumba. Silakan, mau tanya produk atau konsultasi dulu?",
+                "Iya Kak, Syifa dari CS Sukumba. Boleh, mau tanya produk atau konsultasi dulu?",
                 'conversation',
                 'conversation_agent',
                 {},
             )
         return (
-            "Iya Kak. Mau saya jelaskan bagian mana, atau Kakak mau konsultasi dulu?",
+            "Iya Kak. Mau Syifa jelaskan bagian mana, atau Kakak mau konsultasi dulu?",
             'conversation',
             'conversation_agent',
             {},

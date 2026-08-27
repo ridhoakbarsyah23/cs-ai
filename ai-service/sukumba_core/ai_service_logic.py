@@ -493,8 +493,8 @@ def open_question_reply():
 
 def out_of_scope_reply():
     return (
-        "Maaf Kak, saya fokus bantu info produk Sukumba, manfaat, aturan minum, harga, pemesanan, pengiriman, dan konsultasi keluhan terkait produk. "
-        "Kalau Kakak mau, saya bisa bantu jelaskan manfaat atau promo Sukumba."
+        "Maaf Kak, Syifa fokus bantu info produk Sukumba, manfaat, aturan minum, harga, pemesanan, pengiriman, dan konsultasi keluhan terkait produk. "
+        "Kalau Kakak mau, Syifa bisa bantu jelaskan manfaat atau promo Sukumba."
     )
 
 def format_blood_pressure_reply(bp):
@@ -530,8 +530,7 @@ def package_recommendation_reply(raw_text, profile=None, history=None):
     return order_helpers.package_recommendation_reply(raw_text, profile, history)
 
 def contextual_price_reply(raw_text, profile=None, history=None):
-    reply = order_helpers.contextual_price_reply(raw_text, profile, history)
-    return template_promo_sukumba() if reply else ''
+    return order_helpers.contextual_price_reply(raw_text, profile, history)
 
 def package_choice_reply(raw_text, default_payment=''):
     package, price = detect_package_choice(raw_text)
@@ -869,7 +868,7 @@ def anti_repeat_question_reply(reply, raw_text, profile=None, history=None):
             return dynamic_reply
 
     fallbacks = {
-        'choose_product_or_consult': 'Siap Kak. Kakak bisa langsung tulis mau info produk, cek harga, order, atau konsultasi keluhan. Saya ikuti dari pesan Kakak.',
+        'choose_product_or_consult': 'Siap Kak. Kakak bisa langsung tulis mau info produk, cek harga, order, atau konsultasi keluhan. Syifa ikuti dari pesan Kakak.',
         'ask_complaint': 'Siap Kak, ceritakan keluhannya bebas saja ya. Satu kalimat juga boleh, nanti CS Syifa bantu arahkan dari situ.',
         'ask_age_duration': 'Boleh Kak, cukup balas usia dan sudah berapa lama keluhannya. Contoh: 40 tahun, sudah 2 bulan.',
         'ask_risk_factors': 'Siap Kak. Untuk keamanan, cukup jawab ada/tidak riwayat diabetes, tensi tinggi, jantung, atau obat rutin dari dokter.',

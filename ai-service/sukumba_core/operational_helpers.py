@@ -95,7 +95,7 @@ def operational_complaint_followup_reply(text, history=None, profile=None):
     if order_ref:
         if complaint_type == 'delivery':
             reply = (
-                f"Terima kasih Kak, nomor ordernya sudah saya terima: {order_ref}. "
+                f"Terima kasih Kak, nomor ordernya sudah Syifa terima: {order_ref}. "
                 "Kalau nomor resinya sudah ada, boleh kirim juga ya. CS Syifa teruskan ke admin untuk cek posisi paketnya."
             )
             updates = {
@@ -111,7 +111,7 @@ def operational_complaint_followup_reply(text, history=None, profile=None):
             return reply, updates
         if complaint_type == 'payment':
             reply = (
-                f"Terima kasih Kak, nomor ordernya sudah saya terima: {order_ref}. "
+                f"Terima kasih Kak, nomor ordernya sudah Syifa terima: {order_ref}. "
                 "Boleh kirim bukti pembayaran serta waktu dan nominal transaksinya agar admin bisa mencocokkannya? "
                 "PIN atau OTP tidak perlu dikirim ya."
             )
@@ -127,7 +127,7 @@ def operational_complaint_followup_reply(text, history=None, profile=None):
             }
             return reply, updates
         reply = (
-            f"Terima kasih Kak, nomor ordernya sudah saya terima: {order_ref}. "
+            f"Terima kasih Kak, nomor ordernya sudah Syifa terima: {order_ref}. "
             "Untuk bantu cek komplain produk rusak, boleh kirim foto produk/kemasan dan video unboxing kalau ada ya? "
             "CS Syifa teruskan ke admin supaya bisa dicek solusi klaimnya."
         )
@@ -183,7 +183,7 @@ def operational_complaint_followup_reply(text, history=None, profile=None):
         return reply, updates
     if len(lower) <= 80 and re.search(r'\b(ini|nih|berikut|nomor|order|id|resi)\b', lower):
         reply = (
-            "Baik Kak, saya bantu teruskan detailnya ke admin. "
+            "Baik Kak, Syifa bantu teruskan detailnya ke admin. "
             "Kalau ada foto produk/kemasan atau video unboxing, boleh kirim juga supaya pengecekannya lebih lengkap ya."
         )
         updates = {
@@ -211,7 +211,7 @@ def operational_complaint_reply(text):
         return (
             "Mohon maaf ya Kak, CS Syifa bantu cek kendalanya. "
             "Boleh kirim nomor order/nama penerima, foto produk atau kemasan, dan video unboxing kalau ada? "
-            "Saya teruskan ke admin agar bisa dicek untuk solusi klaimnya."
+            "Syifa teruskan ke admin agar bisa dicek untuk solusi klaimnya."
         )
     if re.search(r'\b(belum\s+sampai|tidak\s+sampai|ga\s+sampai|gak\s+sampai|nggak\s+sampai|lama\s+banget|terlambat|telat\s+(?:sampai|datang|kirim|dikirim)|nyasar|hilang|tertahan|resi|tracking)\b', lower):
         return (

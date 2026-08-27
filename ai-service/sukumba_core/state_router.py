@@ -320,7 +320,7 @@ def route_state_precheck(msg, history, cfg=None, profile=None, knowledge_context
             return None
         if deps.is_followup_reaction(lower):
             return (
-                "Iya Kak. Saya CS Sukumba. Kakak mau info produk atau konsultasi dulu?",
+                "Iya Kak. Syifa dari CS Sukumba. Kakak mau info produk atau konsultasi dulu?",
                 'conversation',
                 'state_clarifier',
                 {'profile_updates': {

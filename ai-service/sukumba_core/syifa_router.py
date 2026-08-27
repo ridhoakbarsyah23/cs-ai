@@ -54,7 +54,7 @@ def _benefit_composition_reply():
     return (
         f"{_benefit_reply()}\n\n"
         f"Untuk komposisinya: {_composition_reply()}\n\n"
-        "Kalau Kakak mau, saya bisa lanjut bantu rekomendasikan paket yang paling pas."
+        "Kalau Kakak mau, Syifa bisa lanjut bantu rekomendasikan paket yang paling pas."
     )
 
 
@@ -622,6 +622,9 @@ def route_syifa_template(raw_text, history=None, profile=None, deps=None):
                     'state_confidence': 'high',
                 }
             )
+
+        if consultation_intent_service.has_explicit_nerve_pain(lower):
+            return None
 
         if has_pain_product_context and not has_duration_or_trigger:
             return (

@@ -372,7 +372,7 @@ def handle_operational(context, deps):
 def handle_identity(context, deps):
     if deps.is_identity_plus_consultation(context.raw_content):
         reply = (
-            "Saya CS Sukumba, Kak. Boleh, ceritain pelan-pelan dulu "
+            "Syifa dari CS Sukumba, Kak. Boleh, ceritain pelan-pelan dulu "
             "keluhan atau tujuan konsultasinya apa?"
         )
         updates = deps.extract_memory_updates(
@@ -413,7 +413,7 @@ def handle_identity(context, deps):
 
     if deps.is_identity_question(context.raw_content):
         reply = (
-            "Saya CS Sukumba, Kak. Saya bantu info produk dan konsultasi "
+            "Syifa dari CS Sukumba, Kak. Syifa bantu info produk dan konsultasi "
             "seputar stamina/kesehatan pria dengan bahasa yang tetap nyaman."
         )
         context.early_profile_updates.update(

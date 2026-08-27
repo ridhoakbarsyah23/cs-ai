@@ -1,6 +1,6 @@
 import unittest
 
-from sukumba_core import agent_service
+from sukumba_core import agent_service, male_health_agent
 
 
 class AgentServiceTest(unittest.TestCase):
@@ -26,7 +26,7 @@ class AgentServiceTest(unittest.TestCase):
         )
         self.assertEqual(
             agent_service.cancel_agent("batal", {}),
-            "Tidak apa-apa Kak. Kalau mau tanya-tanya dulu atau konsultasi, saya bantu pelan-pelan.",
+            "Tidak apa-apa Kak. Kalau mau tanya-tanya dulu atau konsultasi, Syifa bantu pelan-pelan.",
         )
 
     def test_order_agent_delegates_to_deterministic_order_reply(self):
@@ -44,6 +44,46 @@ class AgentServiceTest(unittest.TestCase):
             "order reply",
         )
         self.assertEqual(calls, [("mau order", profile, [])])
+
+
+    def test_nerve_consultation_uses_llm_before_deterministic_template(self):
+        calls = []
+
+        deps = male_health_agent.MaleHealthAgentDeps(
+            normalize_profile=lambda profile: profile or {},
+            deterministic_consult_reply=lambda *args: "deterministic saraf template",
+            extract_blood_pressure=lambda msg: None,
+            deterministic_safe_reply=lambda *args: "safe fallback",
+            is_consultation_request=lambda msg: False,
+            has_male_health_signal=lambda msg: True,
+            has_consultation_context=lambda history, profile: True,
+            is_short_acknowledgement=lambda msg: False,
+            get_product_info=lambda: "Harga promo Sukumba:\n1 box Rp 99.000\n2 box Rp 159.000",
+            profile_to_prompt=lambda profile: "- Keluhan: saraf kejepit",
+            active_context_prompt=lambda msg, profile, history: "- Customer menjawab durasi 5 minggu. Lokasi belum disebut.",
+            detect_red_flags=lambda msg: [],
+            call_llm=lambda messages, cfg: calls.append(messages) or "LLM reply saraf",
+            tone_guide="persona",
+            contextual_reply_guide="guide",
+        )
+
+        reply = male_health_agent.reply(
+            "sudah 5 minggu kak",
+            history=[
+                {"role": "user", "content": "kalo saraf kejepit gimana min?"},
+                {"role": "assistant", "content": "Sudah berapa lama dan bagian mana yang terasa?"},
+            ],
+            cfg={"name": "Sukumba"},
+            profile={"active_flow": "consultation", "complaint": "saraf kejepit"},
+            deps=deps,
+        )
+
+        self.assertEqual(reply, "LLM reply saraf")
+        self.assertTrue(calls)
+        system_prompt = calls[0][0]["content"]
+        self.assertIn("Konteks khusus saraf kejepit", system_prompt)
+        self.assertIn("Jangan menebak lokasi", system_prompt)
+        self.assertIn("pertanyaan screening", system_prompt)
 
     def test_product_agent_returns_deterministic_reply_first(self):
         def fail_llm(messages, cfg):

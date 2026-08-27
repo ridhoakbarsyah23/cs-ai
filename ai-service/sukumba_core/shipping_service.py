@@ -217,7 +217,7 @@ def shipping_location_reply(
         return None
     if not location or not location.get('district') or not location.get('city') or not location.get('province'):
         return (
-            'Boleh Kak, saya bantu cek ongkirnya ya. Boleh kirim kecamatan, kabupaten/kota, dan provinsi tujuan dulu? Contoh: Cibinong, Kabupaten Bogor, Jawa Barat.',
+            'Boleh Kak, Syifa bantu cek ongkirnya ya. Boleh kirim kecamatan, kabupaten/kota, dan provinsi tujuan dulu? Contoh: Cibinong, Kabupaten Bogor, Jawa Barat.',
             {
                 'active_flow': 'shipping',
                 'active_stage': 'awaiting_location',
@@ -243,7 +243,7 @@ def shipping_location_reply(
     }
     if not quote:
         reply = (
-            f"Untuk area {location.get('district')}, {location.get('city')}, {location.get('province')} belum terbaca di sistem ongkir saya, Kak. "
+            f"Untuk area {location.get('district')}, {location.get('city')}, {location.get('province')} belum terbaca di sistem ongkir Syifa, Kak. "
             'Boleh kirim ulang nama kecamatan, kabupaten/kota, dan provinsinya sesuai alamat lengkap? Nanti Syifa bantu cekkan lagi.'
         )
         return reply, updates

@@ -15,7 +15,7 @@ def closing_agent(msg, cfg):
 
 
 def cancel_agent(msg, cfg):
-    return "Tidak apa-apa Kak. Kalau mau tanya-tanya dulu atau konsultasi, saya bantu pelan-pelan."
+    return "Tidak apa-apa Kak. Kalau mau tanya-tanya dulu atau konsultasi, Syifa bantu pelan-pelan."
 
 
 def _append_recent_messages(messages, history, limit=5):

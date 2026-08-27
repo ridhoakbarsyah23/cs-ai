@@ -5,6 +5,11 @@ import re
 from dataclasses import dataclass
 from typing import Callable
 
+from .consultation_policy import (
+    build_consultation_generation_context,
+    llm_first_prompt_note,
+    should_use_llm_first,
+)
 
 @dataclass(frozen=True)
 class MaleHealthAgentDeps:
@@ -43,11 +48,13 @@ def reply(msg, history, cfg, profile=None, knowledge_context='', deps=None):
     if deps.is_consultation_request(msg) and not deps.has_male_health_signal(msg):
         return (
             "Boleh banget Kak. Ceritain aja pelan-pelan, lagi ada keluhan apa atau mau dibantu soal apa? "
-            "Nanti saya arahin dari kondisinya dulu."
+            "Nanti Syifa arahin dari kondisinya dulu."
         )
 
+    generation_context = build_consultation_generation_context(msg, history, profile)
+    llm_first = should_use_llm_first(generation_context)
     deterministic_reply = deps.deterministic_consult_reply(msg, history, profile)
-    if deterministic_reply:
+    if deterministic_reply and not llm_first:
         return deterministic_reply
 
     # Hardcoded regexes for mual, pusing, begadang removed to allow LLM to handle nuanced context natively.
@@ -60,15 +67,16 @@ def reply(msg, history, cfg, profile=None, knowledge_context='', deps=None):
         deps.is_short_acknowledgement(msg)
         or re.search(r'\b(tensi|hipertensi|darah tinggi|diabetes|gula darah|jantung|rokok|merokok|tidak|nggak|gak|ga)\b', lower)
     ):
-        return "Siap Kak. Supaya saya arahin tepat, keluhan utama yang ingin dibantu apa dan sudah berapa lama?"
+        return "Siap Kak. Supaya Syifa arahin tepat, keluhan utama yang ingin dibantu apa dan sudah berapa lama?"
 
-    if deps.has_male_health_signal(msg) and not profile.get('duration'):
-        return "Saya pahami Kak, vitalitas/ereksi terasa kurang maksimal. Usia Kakak berapa, dan keluhan ini sudah berapa lama?"
+    if deps.has_male_health_signal(msg) and not profile.get('duration') and not llm_first:
+        return "Syifa paham Kak, vitalitas/ereksi terasa kurang maksimal. Usia Kakak berapa, dan keluhan ini sudah berapa lama?"
 
     product_info = deps.get_product_info()
     profile_context = deps.profile_to_prompt(profile)
     active_context = deps.active_context_prompt(msg, profile, history)
-    red_flag_note = ''
+    red_flag_note = ""
+    nerve_context_note = llm_first_prompt_note(generation_context)
     if deps.detect_red_flags(msg):
         red_flag_note = (
             "\nCustomer menyebut red flag. Sarankan cek dokter/tenaga medis "
@@ -127,7 +135,8 @@ Informasi produk:
 
 Konteks tambahan:
 {knowledge_context[:1800]}
-{red_flag_note}"""
+{red_flag_note}
+{nerve_context_note}"""
 
     messages = [{'role': 'system', 'content': system}]
     for item in history[-8:]:

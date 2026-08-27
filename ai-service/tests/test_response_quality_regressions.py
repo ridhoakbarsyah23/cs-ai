@@ -61,6 +61,27 @@ class ResponseQualityRegressionTest(unittest.TestCase):
         self.assertNotIn("gudang", content.lower())
         self.assertNotIn("perkiraan total", content.lower())
 
+    def test_contextual_price_reply_in_consultation_includes_nominal_prices(self):
+        payload = self.ask(
+            "berapa harganya kak?",
+            history=[
+                {"role": "user", "content": "pegal linu di kaki kak"},
+                {"role": "assistant", "content": "Baik Kak, sudah berapa lama keluhannya?"},
+            ],
+            profile={
+                "active_flow": "consultation",
+                "complaint": "pegal/linu di kaki",
+                "last_question_id": "ask_age_duration",
+                "pending_slot": "age_duration",
+            },
+        )
+        content = self.reply_text(payload)
+
+        self.assertEqual(payload["_meta"].get("agent"), "contextual_price_agent")
+        self.assertIn("1 box Rp 99.000", content)
+        self.assertIn("2 box Rp 159.000", content)
+        self.assertNotEqual(content.strip(), "Harga promo Sukumba:\n1 box\n2 box")
+
     def test_composition_answer_uses_numbered_list(self):
         payload = self.ask("komposisinya apa kak?")
         content = self.reply_text(payload)

@@ -2,7 +2,7 @@
 
 import unittest
 
-from sukumba_core import consultation_replies, health_helpers, order_helpers
+from sukumba_core import consultation_replies, deterministic_replies, health_helpers, order_helpers
 from sukumba_core import conversation_helpers, templates
 
 
@@ -117,6 +117,43 @@ class ConversationHelpersNaturalCopyTest(unittest.TestCase):
         self.assertIn("Syifa paham", content)
         self.assertNotIn("Saya pahami", content)
 
+
+    def test_deterministic_safe_fallback_uses_syifa_persona(self):
+        deps = deterministic_replies.SafeReplyDeps(
+            deterministic_male_consult_reply=lambda *args: "",
+            deterministic_product_reply=lambda *args: "",
+            deterministic_order_reply=lambda *args: "",
+            is_test_probe=lambda text: False,
+            is_short_acknowledgement=lambda text: False,
+            is_followup_reaction=lambda text: False,
+            extract_blood_pressure=lambda text: None,
+            format_blood_pressure_reply=lambda bp: "",
+        )
+        content = deterministic_replies.deterministic_safe_reply(
+            "mual dan pusing kak",
+            "conversation",
+            profile={},
+            history=[],
+            deps=deps,
+        )
+
+        self.assertIn("Syifa paham", content)
+        self.assertNotIn("Saya", content)
+        self.assertNotIn("saya", content)
+
+    def test_contextual_price_reply_includes_nominal_prices(self):
+        content = order_helpers.contextual_price_reply(
+            "berapa harganya kak?",
+            profile={"active_flow": "consultation"},
+            history=[],
+        )
+
+        self.assertIn("1 box Rp 99.000", content)
+        self.assertIn("2 box Rp 159.000", content)
+        self.assertNotEqual(
+            content.strip(),
+            "Harga promo Sukumba:\n1 box\n2 box",
+        )
 
 
 if __name__ == "__main__":

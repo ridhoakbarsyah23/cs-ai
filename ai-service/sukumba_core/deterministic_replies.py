@@ -101,13 +101,13 @@ def deterministic_safe_reply(raw_text, intent='conversation', profile=None, hist
     if deps.is_short_acknowledgement(lower):
         return "Siap Kak. Mau lanjut info produk Sukumba atau konsultasi dulu?"
     if deps.is_followup_reaction(lower):
-        return "Iya Kak. Mau saya jelaskan bagian mana, atau Kakak mau konsultasi dulu?"
+        return "Iya Kak. Mau Syifa jelaskan bagian mana, atau Kakak mau konsultasi dulu?"
 
     bp = deps.extract_blood_pressure(lower)
     if bp:
         return deps.format_blood_pressure_reply(bp)
     if re.search(r'\b(mual|pusing|sakit\s+kepala)\b', lower):
-        return "Saya pahami Kak. Untuk mual dan pusing, coba cek tensi, cukup minum, makan teratur, dan istirahat dulu; kalau berat atau berulang, lebih aman periksa ke tenaga medis."
+        return "Syifa paham Kak. Untuk mual dan pusing, coba cek tensi, cukup minum, makan teratur, dan istirahat dulu; kalau berat atau berulang, lebih aman periksa ke tenaga medis."
     if re.search(r'\b(begadang|kurang\s+tidur|susah\s+tidur)\b', lower):
         return "Begadang bisa bikin badan drop, pusing, dan tidak enak badan, Kak. Fokus dulu istirahat dan makan teratur, nanti kita lihat keluhan yang paling mengganggu."
     if intent == 'product_info':
@@ -120,7 +120,7 @@ def deterministic_safe_reply(raw_text, intent='conversation', profile=None, hist
             "Boleh tahu yang terasa bagian mana Kak? Lebih ke pegal, nyeri, kaku, atau linu? Dan sudah berapa lama keluhannya terasa?\n\n"
             "Biar CS Syifa bantu arahkan pelan-pelan sesuai kondisi Kakak."
         )
-    return "Siap Kak. Bisa ceritakan sedikit lagi keluhannya atau tujuan konsultasinya, biar saya arahkan pelan-pelan."
+    return "Siap Kak. Bisa ceritakan sedikit lagi keluhannya atau tujuan konsultasinya, biar Syifa arahkan pelan-pelan."
 
 
 def deterministic_order_reply(
