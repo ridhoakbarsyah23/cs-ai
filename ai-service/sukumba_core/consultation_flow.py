@@ -216,7 +216,7 @@ def route_consultation_reply(raw_text, history=None, profile=None, deps=None):
     ):
         return (
             "Boleh banget Kak. Ceritain aja pelan-pelan, lagi ada keluhan apa atau mau dibantu soal apa? "
-            "Nanti saya arahin dari kondisinya dulu."
+            "Nanti Syifa arahin dari kondisinya dulu."
         )
 
     current = deps.merge_transient_profile(profile, raw_text, 'male_health', history)
@@ -290,7 +290,7 @@ def route_consultation_reply(raw_text, history=None, profile=None, deps=None):
     ):
         return (
             "Boleh banget Kak. Ceritain aja pelan-pelan, lagi ada keluhan apa atau mau dibantu soal apa? "
-            "Nanti saya arahin dari kondisinya dulu."
+            "Nanti Syifa arahin dari kondisinya dulu."
         )
 
     health_reply = deps.general_health_reply(raw_text, current, history)
@@ -323,6 +323,6 @@ def route_consultation_reply(raw_text, history=None, profile=None, deps=None):
             return "Siap Kak. Ada riwayat diabetes, tensi tinggi, jantung, atau obat rutin dari dokter?"
         if stage == 'lifestyle':
             return "Siap Kak. Pola tidur, rokok, dan stresnya gimana akhir-akhir ini?"
-        return "Siap Kak. Saya bantu arahkan pelan-pelan sesuai kondisi Kakak."
+        return "Siap Kak. Syifa bantu arahkan pelan-pelan sesuai kondisi Kakak."
 
     return ''
