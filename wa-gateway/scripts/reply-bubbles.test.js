@@ -53,6 +53,20 @@ test('local FAQ multi-topic replies split through the multi-topic agent flag', (
   );
 });
 
+test("male health LLM agent splits long paragraph replies into bubbles", () => {
+  const reply = [
+    "Baik Kak, keluhan yang diduga saraf kejepit sudah sekitar 5 minggu ya. Syifa belum bisa memastikan diagnosis lewat chat, jadi lokasi dan tanda beratnya perlu dicek dulu.",
+    "Bagian yang terasa di mana Kak? Apakah ada kesemutan atau kebas, nyeri menjalar, kelemahan anggota tubuh, atau sampai sulit berjalan?",
+    "Kalau ada kelemahan, sulit berjalan, atau nyeri berat yang makin menjadi, lebih aman segera periksa ke tenaga medis ya Kak.",
+  ].join(' ');
+
+  const bubbles = splitAiReplyForWhatsApp(reply, { agent: 'male_health_consultant_agent' });
+
+  assert.ok(bubbles.length > 1);
+  assert.ok(bubbles.length <= 3);
+  assert.equal(bubbles.join(' '), reply);
+});
+
 test('normal AI agents stay in one bubble even with paragraph breaks', () => {
   const reply = 'Manfaat Sukumba ya Kak.\n\nKalau Kakak mau, Syifa bantu pilihkan paket.';
 
